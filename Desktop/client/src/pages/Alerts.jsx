@@ -1,4 +1,95 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { get, post } from '../api.js';
+import { useLoad, ErrorBox, PersonCard, WhyFlagged, alertLabel, Field } from '../components.jsx';
+
+const TABS = [
+  ['possible_duplicates', 'Possible duplicates'],
+  ['name_alerts', 'Name alerts'],
+  ['family_alerts', 'Twins / siblings / shared guardian'],
+];
+
 export default function Alerts() {
-  return <p>Coming in M6.</p>;
+  const { data, error, reload } = useLoad(() => get('/name-alerts'), []);
+  const [tab, setTab] = useState('possible_duplicates');
+  const [msg, setMsg] = useState(null);
+  const [err, setErr] = useState(null);
+  const [notes, setNotes] = useState({});
+
+  const decide = async (item, decision) => {
+    setErr(null);
+    try {
+      const r = await post('/name-alerts/decide', { patient_a: item.a.id, patient_b: item.b.id, decision, alert_type: item.type, note: notes[item.key] || undefined });
+      setMsg(
+        decision === 'same'
+          ? `Link proposed between ${item.a.patient_number} and ${item.b.patient_number}. A different staff member must confirm it in Reconciliation. Nothing was merged.`
+          : decision === 'different'
+            ? 'Marked as different people. The pair leaves this queue (name alerts still show on scans).'
+            : 'Marked "Not sure". The pair stays in the queue.'
+      );
+      if (r.link) setTab(tab);
+      reload();
+    } catch (x) {
+      setErr(x);
+    }
+  };
+
+  return (
+    <div>
+      <h1>Name alerts and possible duplicates</h1>
+      <p className="muted">
+        Pairs are shown side by side. <strong>Same</strong> proposes a link (never a merge), <strong>Different</strong> clears the pair, <strong>Not sure</strong> keeps it
+        open. Name alerts only compare patients active today or on a ward, to avoid alert fatigue.
+      </p>
+      {msg && <div className="notice">{msg}</div>}
+      <ErrorBox error={error || err} />
+      <div className="btn-row">
+        {TABS.map(([k, label]) => (
+          <button key={k} className={tab === k ? '' : 'secondary'} onClick={() => setTab(k)}>
+            {label} ({data ? data[k].length : '-'})
+          </button>
+        ))}
+      </div>
+      {data && data[tab].length === 0 && <p className="muted">Nothing to review here.</p>}
+      {data &&
+        data[tab].map((item) => (
+          <div key={item.key} className="card soft">
+            <span className={`badge ${item.type === 'family' ? '' : 'red'}`}>{alertLabel(item.type, item.family_kind)}</span>
+            {item.decision && <span className="badge" style={{ marginLeft: 6 }}>Previously: not sure ({item.decision.by})</span>}
+            <div className="pair" style={{ marginTop: '0.5rem' }}>
+              <PersonCard p={item.a} highlight={[...item.conflicting_identifiers, ...item.matching_identifiers]}>
+                <a href={`#/patients/${item.a.id}`}>Open record</a>
+              </PersonCard>
+              <PersonCard p={item.b} highlight={[...item.conflicting_identifiers, ...item.matching_identifiers]}>
+                <a href={`#/patients/${item.b.id}`}>Open record</a>
+              </PersonCard>
+            </div>
+            <WhyFlagged item={item} />
+            <Field label="Note (optional)">
+              <input value={notes[item.key] || ''} onChange={(e) => setNotes({ ...notes, [item.key]: e.target.value })} placeholder="e.g. Checked ID cards" />
+            </Field>
+            <div className="btn-row">
+              {item.type === 'family' ? (
+                <>
+                  <button className="secondary" onClick={() => decide(item, 'different')}>
+                    Acknowledged: different people
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="secondary" onClick={() => decide(item, 'same')}>
+                    Same person
+                  </button>
+                  <button className="secondary" onClick={() => decide(item, 'different')}>
+                    Different people
+                  </button>
+                  <button className="secondary" onClick={() => decide(item, 'not_sure')}>
+                    Not sure
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+    </div>
+  );
 }
