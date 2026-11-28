@@ -146,6 +146,10 @@ function createToken(db, user, { patientId, visitId = null, admissionId = null, 
 function createVisit(db, user, patientId, { createdAt = null, expiresAt = null } = {}) {
   const now = createdAt || nowIso();
   const exp = expiresAt || endOfToday();
+  // One live visit code per patient: a new live visit supersedes earlier ones.
+  if (exp > nowIso()) {
+    db.run("UPDATE scan_tokens SET voided_at = ?, void_reason = 'superseded by new visit' WHERE patient_id = ? AND kind = 'visit' AND voided_at IS NULL AND expires_at > ?", now, patientId, nowIso());
+  }
   const visitId = db.run('INSERT INTO visits (patient_id, expires_at, station, created_by, created_at) VALUES (?,?,?,?,?)', patientId, exp, user ? user.station : null, user ? user.id : null, now).lastInsertRowid;
   const t = createToken(db, user, { patientId, visitId, kind: 'visit', expiresAt: exp, createdAt: now });
   db.run('UPDATE visits SET scan_token = ? WHERE id = ?', t.token, visitId);

@@ -49,11 +49,15 @@ test('registration forces a choice when matches are flagged', async () => {
 test('"same person" opens the existing record and creates a new visit, not a new patient', async () => {
   const before = db.get('SELECT COUNT(*) AS n FROM patients').n;
   const existing = db.get("SELECT id FROM patients WHERE first_name = 'Mohammed'");
+  const oldToken = db.get("SELECT * FROM scan_tokens WHERE patient_id = ? AND kind = 'visit' AND voided_at IS NULL ORDER BY id DESC LIMIT 1", existing.id);
   const res = await api('reception1', 'Reception').post('/api/patients').send({ ...muhammadForm, match_decision: { choice: 'same_person', existing_patient_id: existing.id } });
   assert.equal(res.status, 200);
   assert.equal(res.body.existing, true);
   assert.equal(res.body.patient_id, existing.id);
   assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, before);
+  // the earlier receipt from today stops working: one live code per patient
+  assert.ok(db.get('SELECT voided_at FROM scan_tokens WHERE id = ?', oldToken.id).voided_at);
+  assert.equal(db.get("SELECT COUNT(*) AS n FROM scan_tokens WHERE patient_id = ? AND kind = 'visit' AND voided_at IS NULL AND expires_at > ?", existing.id, new Date().toISOString()).n, 1);
 });
 
 test('validation: under-18 needs guardian and birth certificate; adult needs phone', async () => {

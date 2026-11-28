@@ -46,5 +46,39 @@
     "supertest": "^7.3.2",
     "vite": "^8.4.0",
     "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "ke.co.gnrsh.safescan",
+    "productName": "SafeScan",
+    "copyright": "SafeScan hackathon team - DEMO, synthetic data only",
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "electron/**",
+      "server/**",
+      "client/dist/**",
+      "package.json",
+      "!**/*.map"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "shortcutName": "SafeScan",
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "oneClick": false
+    }
   }
 }

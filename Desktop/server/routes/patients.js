@@ -310,9 +310,7 @@ r.post(
     const p = svc.getPatient(db, req.params.id);
     if (p.anonymised_at) throw new HttpError(409, 'This record has been anonymised');
     const v = db.tx(() => {
-      // only one live visit token at a time: void any previous live visit token
-      const now = nowIso();
-      db.run("UPDATE scan_tokens SET voided_at = ?, void_reason = 'superseded by new visit' WHERE patient_id = ? AND kind = 'visit' AND voided_at IS NULL AND expires_at > ?", now, p.id, now);
+      // createVisit voids any earlier live visit token (one live code per patient)
       const visit = svc.createVisit(db, req.user, p.id);
       audit(req.user, 'create_visit', p.id, { visit_id: visit.visit_id });
       return visit;
