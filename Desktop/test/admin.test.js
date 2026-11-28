@@ -9,6 +9,7 @@ const P = seeded.patients;
 test('consent deletion anonymises correctly (and only when due)', async () => {
   const dennisToken = tokenFor('dennis');
   const before = db.get('SELECT * FROM patients WHERE id = ?', P.dennis);
+  
   const recordsBefore = db.get('SELECT COUNT(*) AS n FROM records').n;
   assert.equal(before.first_name, 'Dennis');
   // Not admin: forbidden
