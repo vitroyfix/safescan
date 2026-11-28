@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { post } from '../api.js';
-import { Field, ErrorBox } from '../components.jsx';
+import { Field, ErrorBox, PageHeader } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const AGE_RANGES = ['0-1', '1-5', '5-12', '12-18', '18-30', '30-40', '40-50', '50-65', '65-80', '80+'];
@@ -32,8 +32,10 @@ export default function Unidentified() {
 
   return (
     <div>
-      <h1>Quick unidentified registration</h1>
-      <p className="muted">For injured, unconscious or confused patients with no ID. Treatment comes first: this takes seconds and gives a temporary identity and a code immediately.</p>
+      <PageHeader
+        title="Quick unidentified registration"
+        description="For injured, unconscious or confused patients with no ID. Treatment comes first: this takes seconds and gives a temporary identity and a code immediately."
+      />
       <form onSubmit={submit}>
         <div className="grid2">
           <Field label="Sex">

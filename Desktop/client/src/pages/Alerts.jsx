@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { CircleCheck } from 'lucide-react';
 import { get, post } from '../api.js';
-import { useLoad, ErrorBox, PersonCard, WhyFlagged, alertLabel, Field } from '../components.jsx';
+import { useLoad, ErrorBox, PersonCard, WhyFlagged, alertLabel, Field, PageHeader, Loading, EmptyState } from '../components.jsx';
 
 const TABS = [
   ['possible_duplicates', 'Possible duplicates'],
@@ -35,21 +36,30 @@ export default function Alerts() {
 
   return (
     <div>
-      <h1>Name alerts and possible duplicates</h1>
-      <p className="muted">
-        Pairs are shown side by side. <strong>Same</strong> proposes a link (never a merge), <strong>Different</strong> clears the pair, <strong>Not sure</strong> keeps it
-        open. Name alerts only compare patients active today or on a ward, to avoid alert fatigue.
-      </p>
+      <PageHeader
+        title="Name alerts and possible duplicates"
+        description={
+          <>
+            Pairs are shown side by side. <strong>Same</strong> proposes a link (never a merge), <strong>Different</strong> clears the pair, <strong>Not sure</strong> keeps it
+            open. Name alerts only compare patients active today or on a ward, to avoid alert fatigue.
+          </>
+        }
+      />
       {msg && <div className="notice">{msg}</div>}
       <ErrorBox error={error || err} />
-      <div className="btn-row">
+      {!data && !error && <Loading />}
+      <div className="segmented" role="group" aria-label="Alert type">
         {TABS.map(([k, label]) => (
-          <button key={k} className={tab === k ? '' : 'secondary'} onClick={() => setTab(k)}>
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
             {label} ({data ? data[k].length : '-'})
           </button>
         ))}
       </div>
-      {data && data[tab].length === 0 && <p className="muted">Nothing to review here.</p>}
+      {data && data[tab].length === 0 && (
+        <EmptyState icon={CircleCheck} title="Nothing to review">
+          There are no open pairs in this list.
+        </EmptyState>
+      )}
       {data &&
         data[tab].map((item) => (
           <div key={item.key} className="card soft">

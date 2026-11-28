@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { get, post } from '../api.js';
-import { useLoad, ErrorBox, fmtDate, CopyButton, ReasonModal } from '../components.jsx';
+import { useLoad, ErrorBox, fmtDate, CopyButton, ReasonModal, Loading } from '../components.jsx';
 
 export default function Receipt({ id, query }) {
   const { data: r, error, reload } = useLoad(() => get(`/patients/${id}/receipt`), [id]);
@@ -37,7 +37,7 @@ export default function Receipt({ id, query }) {
   };
 
   if (error) return <ErrorBox error={error} />;
-  if (!r) return <p>Loading...</p>;
+  if (!r) return <Loading label="Loading receipt..." />;
 
   return (
     <div>

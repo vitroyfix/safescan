@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useId } from 'react';
+import { X, Inbox } from 'lucide-react';
 
 export function fmtDate(iso, withTime = true) {
   if (!iso) return '-';
@@ -42,6 +43,42 @@ export function useLoad(fn, deps = []) {
   return { ...state, reload };
 }
 
+// Standard page title block: title, optional description, optional actions on the right.
+export function PageHeader({ title, description, actions, children }) {
+  return (
+    <div className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {description && <p className="page-desc">{description}</p>}
+        {children}
+      </div>
+      {actions && <div className="page-actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function Loading({ label = 'Loading...' }) {
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      {label}
+    </div>
+  );
+}
+
+export function EmptyState({ icon: Icon = Inbox, title, children, action, boxed = true }) {
+  return (
+    <div className={`empty-state${boxed ? ' boxed' : ''}`}>
+      <span className="empty-icon" aria-hidden="true">
+        <Icon size={24} />
+      </span>
+      {title && <h2>{title}</h2>}
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
 export function ErrorBox({ error }) {
   if (!error) return null;
   return (
@@ -61,7 +98,14 @@ export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose && onClose()}>
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <h2 style={{ marginTop: 0 }}>{title}</h2>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          {onClose && (
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <X size={20} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {children}
       </div>
     </div>

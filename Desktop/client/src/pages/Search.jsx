@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { get } from '../api.js';
-import { ErrorBox, fmtDate, fmtDob, fmtAge, PersonCard, cap } from '../components.jsx';
+import { ErrorBox, fmtDate, fmtDob, fmtAge, PersonCard, cap, PageHeader } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const MATCH_LABEL = { patient_number: 'Patient number', phone: 'Phone', id_number: 'ID number', receipt_code: 'Receipt code', name: 'Name (fuzzy)', active_today: 'Active today' };
@@ -37,7 +37,7 @@ export default function Search({ query }) {
 
   return (
     <div>
-      <h1>Search</h1>
+      <PageHeader title="Search patients" description="Find a patient by patient number, phone, national ID, receipt code or name." />
       <form onSubmit={submit} className="btn-row" style={{ alignItems: 'stretch' }}>
         <input style={{ flex: 1, fontSize: '1.1rem' }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Patient number, phone, national ID, receipt code, or part of a name" autoFocus />
         <button type="submit" disabled={busy}>
@@ -82,21 +82,21 @@ export default function Search({ query }) {
                 {data.results.map((r) => (
                   <tr key={r.id} className="clickable" onClick={() => go(`/patients/${r.id}`)}>
                     <td className="mono nowrap">{r.patient_number}</td>
-                    <td>
+                    <td style={{ minWidth: 200 }}>
                       <strong>{r.name}</strong>
                       {r.allergy_status === 'known' && <span className="badge red" style={{ marginLeft: 6 }}>allergy</span>}
                       {r.is_temporary_identity && <span className="badge" style={{ marginLeft: 6 }}>temporary</span>}
                     </td>
                     <td className="nowrap">{fmtDob(r)}</td>
-                    <td>{fmtAge(r)}</td>
+                    <td className="nowrap">{fmtAge(r)}</td>
                     <td>{cap(r.sex)}</td>
-                    <td>{r.phone_last4 ? `••• ${r.phone_last4}` : '-'}</td>
+                    <td className="nowrap">{r.phone_last4 ? `••• ${r.phone_last4}` : '-'}</td>
                     <td>
                       {cap(r.patient_type)}
                       {r.ward ? ` (${r.ward} ${r.bed || ''})` : ''}
                     </td>
                     <td className="nowrap">{r.last_visit ? fmtDate(r.last_visit, false) : '-'}</td>
-                    <td className="small">{MATCH_LABEL[r.match_type] || r.match_type}</td>
+                    <td className="small nowrap">{MATCH_LABEL[r.match_type] || r.match_type}</td>
                   </tr>
                 ))}
               </tbody>

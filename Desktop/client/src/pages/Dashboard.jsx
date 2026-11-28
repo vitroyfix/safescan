@@ -1,6 +1,6 @@
 import React from 'react';
 import { get } from '../api.js';
-import { useLoad, ErrorBox } from '../components.jsx';
+import { useLoad, ErrorBox, PageHeader } from '../components.jsx';
 
 function Tile({ n, label, href, alerting }) {
   return (
@@ -17,10 +17,14 @@ export default function Dashboard({ user }) {
   const canUnidentified = ['reception', 'nurse', 'doctor', 'admin'].includes(user.role);
   return (
     <div>
-      <h1>Dashboard</h1>
-      <p className="muted">
-        Good to see you, {user.full_name}. Station: <strong>{user.station}</strong>
-      </p>
+      <PageHeader
+        title="Dashboard"
+        description={
+          <>
+            Good to see you, {user.full_name}. Station: <strong>{user.station}</strong>
+          </>
+        }
+      />
       <ErrorBox error={error} />
       <div className="tiles">
         <Tile n={data?.registered_today} label="Registered today" href="#/search" />

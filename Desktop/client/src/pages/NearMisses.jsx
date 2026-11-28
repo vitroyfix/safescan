@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { get } from '../api.js';
-import { useLoad, ErrorBox, fmtDate, cap } from '../components.jsx';
+import { useLoad, ErrorBox, fmtDate, cap, PageHeader, Loading, EmptyState } from '../components.jsx';
 
 const KIND_LABEL = {
   wrong_patient: 'Wrong patient caught',
@@ -35,16 +36,16 @@ export default function NearMisses() {
 
   return (
     <div>
-      <h1>Near-miss dashboard</h1>
-      <p className="muted">Every caught mismatch is a harm prevented. Use these to find stations that need help, not to blame staff.</p>
-      <div className="btn-row">
+      <PageHeader title="Near-misses" description="Every caught mismatch is a harm prevented. Use these to find stations that need help, not to blame staff." />
+      <div className="segmented" role="group" aria-label="Time range">
         {[1, 7, 30, 90].map((d) => (
-          <button key={d} className={days === d ? '' : 'secondary'} onClick={() => setDays(d)}>
+          <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
             {d === 1 ? 'Last 24 h' : `Last ${d} days`}
           </button>
         ))}
       </div>
       <ErrorBox error={error} />
+      {!data && !error && <Loading />}
       {data && (
         <>
           <div className="tiles">
@@ -81,7 +82,9 @@ export default function NearMisses() {
           </div>
           <h2>Events</h2>
           {data.events.length === 0 ? (
-            <p className="muted">No near-misses in this period.</p>
+            <EmptyState icon={ShieldCheck} title="No near-misses in this period">
+              Caught mismatches and wrong-patient scans will be listed here.
+            </EmptyState>
           ) : (
             <div className="table-wrap">
             <table>

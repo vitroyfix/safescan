@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { get, post } from '../api.js';
-import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, alertLabel } from '../components.jsx';
+import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, alertLabel, PageHeader } from '../components.jsx';
 
 // Desktop scan + read-back (same flow as the mobile app: GET /api/scan/:token).
 export default function ScanVerify({ user }) {
@@ -59,10 +59,10 @@ export default function ScanVerify({ user }) {
 
   return (
     <div>
-      <h1>Scan / Verify</h1>
-      <p className="muted">
-        Scan a receipt with a barcode scanner, paste a token, or type the printed fallback code, then confirm the patient with a read-back. Scans are logged as {user.full_name} at {user.station}.
-      </p>
+      <PageHeader
+        title="Scan / Verify"
+        description={`Scan a receipt with a barcode scanner, paste a token, or type the printed fallback code, then confirm the patient with a read-back. Scans are logged as ${user.full_name} at ${user.station}.`}
+      />
       <form onSubmit={doScan} className="btn-row">
         <input style={{ flex: 1, fontSize: '1.1rem' }} className="mono" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Paste token or type code like K7QM-3XHP" autoFocus />
         <button type="submit" className="big" disabled={!token.trim()}>

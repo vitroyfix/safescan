@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { get, post } from '../api.js';
-import { useLoad, ErrorBox, fmtDate } from '../components.jsx';
+import { useLoad, ErrorBox, fmtDate, PageHeader, Loading } from '../components.jsx';
 
 export default function Audit({ user }) {
   const [filters, setFilters] = useState({ user: '', patient: '', action: '' });
@@ -38,9 +38,10 @@ export default function Audit({ user }) {
 
   return (
     <div>
-      <h1>Audit log</h1>
+      <PageHeader title="Audit log" description="Every login, search, view, scan, change, override, near-miss and link, with user and station. Append-only." />
       {msg && <div className="notice">{msg}</div>}
       <ErrorBox error={error || err} />
+      {!data && !error && <Loading />}
       <div className="card soft">
         <h3 style={{ marginTop: 0 }}>Jobs</h3>
         {jobs.data && (

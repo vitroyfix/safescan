@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { get, post, put } from '../api.js';
-import { useLoad, ErrorBox, AllergyBanner, fmtDate, fmtDob, fmtAge, ago, cap, Modal, Field, ReasonModal, PersonCard, WhyFlagged, alertLabel } from '../components.jsx';
+import { useLoad, ErrorBox, AllergyBanner, fmtDate, fmtDob, fmtAge, ago, cap, Modal, Field, ReasonModal, PersonCard, WhyFlagged, alertLabel, Loading } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const CLINICAL = ['nurse', 'doctor', 'lab'];
@@ -34,7 +34,7 @@ export default function Profile({ id, user }) {
   const [modal, setModal] = useState(null);
   const [msg, setMsg] = useState(null);
   if (error) return <ErrorBox error={error} />;
-  if (!data) return <p>Loading...</p>;
+  if (!data) return <Loading label="Loading patient..." />;
   const p = data.patient;
   const role = user.role;
   const clinical = CLINICAL.includes(role);

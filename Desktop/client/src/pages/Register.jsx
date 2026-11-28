@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { post } from '../api.js';
-import { Field, ErrorBox, PersonCard, WhyFlagged, alertLabel, fmtDate } from '../components.jsx';
+import { Field, ErrorBox, PersonCard, WhyFlagged, alertLabel, fmtDate, PageHeader } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const EMPTY = {
@@ -155,7 +155,7 @@ export default function Register() {
 
   return (
     <div>
-      <h1>Register patient</h1>
+      <PageHeader title="Register patient" description="Fields marked * are required. Possible matches are checked before saving; records are never merged." />
       <form onSubmit={check} noValidate>
         <fieldset>
           <legend>Name</legend>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { GitMerge } from 'lucide-react';
 import { get, post } from '../api.js';
-import { useLoad, ErrorBox, PersonCard, fmtDate, cap, ReasonModal } from '../components.jsx';
+import { useLoad, ErrorBox, PersonCard, fmtDate, cap, ReasonModal, PageHeader, Loading, EmptyState } from '../components.jsx';
 
 export default function Reconcile({ user }) {
   const [status, setStatus] = useState('proposed');
@@ -22,21 +23,30 @@ export default function Reconcile({ user }) {
 
   return (
     <div>
-      <h1>Reconciliation queue</h1>
-      <p className="muted">
-        Proposed links between records (for example an unidentified patient and their real record). A <strong>different</strong> staff member from the proposer must confirm.
-        Temporary records are never deleted or overwritten, and every link can be reversed with a reason.
-      </p>
-      <div className="btn-row">
+      <PageHeader
+        title="Reconciliation queue"
+        description={
+          <>
+            Proposed links between records (for example an unidentified patient and their real record). A <strong>different</strong> staff member from the proposer must
+            confirm. Temporary records are never deleted or overwritten, and every link can be reversed with a reason.
+          </>
+        }
+      />
+      <div className="segmented" role="group" aria-label="Link status">
         {['proposed', 'confirmed', 'reversed'].map((s) => (
-          <button key={s} className={status === s ? '' : 'secondary'} onClick={() => setStatus(s)}>
+          <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>
             {cap(s)}
           </button>
         ))}
       </div>
       {msg && <div className="notice">{msg}</div>}
       <ErrorBox error={error || err} />
-      {data && data.links.length === 0 && <p className="muted">No {status} links.</p>}
+      {!data && !error && <Loading />}
+      {data && data.links.length === 0 && (
+        <EmptyState icon={GitMerge} title={`No ${status} links`}>
+          {status === 'proposed' ? 'Nothing is waiting for a second person to confirm.' : 'Links will appear here once they are ' + status + '.'}
+        </EmptyState>
+      )}
       {data &&
         data.links.map((l) => (
           <div className="card soft" key={l.id}>
