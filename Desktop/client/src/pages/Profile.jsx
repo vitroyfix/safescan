@@ -225,6 +225,7 @@ export default function Profile({ id, user }) {
       {clinical && data.lab_tests.length > 0 && (
         <>
           <h2>Lab tests</h2>
+          <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -263,6 +264,7 @@ export default function Profile({ id, user }) {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
 
@@ -391,6 +393,7 @@ export default function Profile({ id, user }) {
       {data.identity_sources.length === 0 ? (
         <p className="muted">-</p>
       ) : (
+        <div className="table-wrap">
         <table>
           <thead>
             <tr>
@@ -413,6 +416,7 @@ export default function Profile({ id, user }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       {['vitals', 'lab_test', 'note', 'medication'].includes(modal) && <RecordModal type={modal} patient={p} onClose={() => setModal(null)} onDone={done} />}

@@ -193,8 +193,12 @@ await page.getByRole('button', { name: /Reissue token/ }).click();
 await page.locator('.modal textarea').fill('NFC tag damaged');
 await page.locator('.modal').getByRole('button', { name: /Void old code/ }).click();
 await page.getByText('Old code voided').waitFor();
-const newToken = (await page.locator('.copybox code').first().textContent()).trim();
-if (newToken === firstToken) throw new Error('token not reissued');
+// The receipt reloads after the reissue; wait for the new token instead of racing it.
+await page
+  .waitForFunction((old) => (document.querySelector('.copybox code')?.textContent || '').trim() !== old, firstToken, { timeout: 10000 })
+  .catch(() => {
+    throw new Error('token not reissued');
+  });
 await page.getByRole('link', { name: 'Open patient profile' }).click();
 await page.getByRole('button', { name: 'Transfer' }).click();
 await page.getByLabel('New ward').selectOption('Ward B');

@@ -63,6 +63,7 @@ export default function Search({ query }) {
             patient yourself: nothing is selected automatically.
           </p>
           {data.results.length > 0 && (
+            <div className="table-wrap">
             <table>
               <thead>
                 <tr>
@@ -100,6 +101,7 @@ export default function Search({ query }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </>
       )}

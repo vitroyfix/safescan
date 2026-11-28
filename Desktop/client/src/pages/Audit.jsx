@@ -88,6 +88,7 @@ export default function Audit({ user }) {
       {data && (
         <>
           <p className="muted small">Showing the latest {data.entries.length} entries. The audit log is append-only.</p>
+          <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -116,6 +117,7 @@ export default function Audit({ user }) {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </div>

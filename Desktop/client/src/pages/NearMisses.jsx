@@ -83,6 +83,7 @@ export default function NearMisses() {
           {data.events.length === 0 ? (
             <p className="muted">No near-misses in this period.</p>
           ) : (
+            <div className="table-wrap">
             <table>
               <thead>
                 <tr>
@@ -107,6 +108,7 @@ export default function NearMisses() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </>
       )}
