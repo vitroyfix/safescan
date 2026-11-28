@@ -94,10 +94,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var remoteUrl: String? = null
     private val debouncer = ScanDebouncer(3000)
 
+    // Startup values are computed as plain values first and only then wrapped in state.
+    // The constructor must not WRITE to Compose state: the ViewModel may be created inside a
+    // read-only snapshot (e.g. from a snapshotFlow), where writes throw IllegalStateException.
+    private val restoredSession: Session? = restoreSession()
+
     var serverUrl by mutableStateOf(prefs.serverUrl); private set
     var demoMode by mutableStateOf(prefs.demoMode); private set
-    var session by mutableStateOf<Session?>(null); private set
-    var stack by mutableStateOf(listOf<Screen>(Screen.Login)); private set
+    var session by mutableStateOf(restoredSession); private set
+    var stack by mutableStateOf(
+        listOf(
+            when {
+                !prefs.demoMode && prefs.serverUrl == null -> Screen.ServerSetup
+                restoredSession != null -> Screen.Scan
+                else -> Screen.Login
+            }
+        )
+    ); private set
     val screen: Screen get() = stack.last()
 
     var stations by mutableStateOf(DemoRepo.DEFAULT_STATIONS); private set
@@ -146,21 +159,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return remote!!
         }
 
-    init {
+    /** Restores a saved login if it is recent enough; otherwise clears it. No state writes here. */
+    private fun restoreSession(): Session? {
         val saved = prefs.loadSession()
         val idleFor = System.currentTimeMillis() - prefs.lastActivityAt
-        if (saved != null && !demoMode && idleFor in 0 until AUTO_LOGOUT_MS) {
-            session = Session(saved.first, saved.second)
-        } else {
-            prefs.clearSession() // expired, or demo session (demo data does not survive a restart)
+        if (saved != null && !prefs.demoMode && idleFor in 0 until AUTO_LOGOUT_MS) {
+            return Session(saved.first, saved.second)
         }
-        stack = listOf(
-            when {
-                !demoMode && serverUrl == null -> Screen.ServerSetup
-                session != null -> Screen.Scan
-                else -> Screen.Login
-            }
-        )
+        prefs.clearSession() // expired, or demo session (demo data does not survive a restart)
+        return null
+    }
+
+    init {
         // Auto-logout watchdog.
         viewModelScope.launch {
             while (true) {

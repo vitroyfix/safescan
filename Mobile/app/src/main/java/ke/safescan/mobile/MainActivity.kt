@@ -44,6 +44,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Create the ViewModel here, on the main thread, before any snapshotFlow or composition
+        // touches it (creating it inside a read-only snapshot crashed the app on start).
+        vm.onAppResumed()
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE), navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE))
         nfc = NfcAdapter.getDefaultAdapter(this)
 
