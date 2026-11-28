@@ -1,0 +1,49 @@
+{
+  "name": "safescan",
+  "productName": "SafeScan",
+  "version": "1.0.0",
+  "description": "SafeScan - right patient, right record. Desktop app and backend API (DEMO - synthetic data only).",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "server": "node server/index.js",
+    "seed": "node server/seed.js",
+    "client:dev": "vite",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:server\" \"npm:client:dev\"",
+    "build": "vite build",
+    "web": "npm run build && npm run server",
+    "start": "npm run build && electron .",
+    "electron": "electron .",
+    "test": "node --test --test-concurrency=1 test/",
+    "clean": "rimraf client/dist release",
+    "dist": "npm run clean && npm run build && electron-builder --win nsis"
+  },
+  "keywords": [],
+  "author": "SafeScan hackathon team",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "jsonwebtoken": "^9.0.3",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
+    "cross-env": "^10.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rimraf": "^6.1.4",
+    "supertest": "^7.3.2",
+    "vite": "^8.4.0",
+    "wait-on": "^9.5.1"
+  }
+}
