@@ -12,8 +12,7 @@ import Alerts from './pages/Alerts.jsx';
 import Reconcile from './pages/Reconcile.jsx';
 import NearMisses from './pages/NearMisses.jsx';
 import Audit from './pages/Audit.jsx';
-import Downtime from './pages/Downtime.jsx';
-import Shell, { AuthLayout } from './layout/Shell.jsx';
+import Shell from './layout/Shell.jsx';
 
 function parseHash() {
   const h = window.location.hash.replace(/^#/, '') || '/';
@@ -73,25 +72,12 @@ export default function App() {
   };
 
   const { path, query } = route;
-  // Downtime sheet works without logging in (for when things are broken).
-  if (!session && path === '/downtime') {
-    return (
-      <AuthLayout path={path}>
-        <Downtime />
-      </AuthLayout>
-    );
-  }
-  if (!session || path === '/login') {
-    return (
-      <Login health={health} onLogin={onLogin} />
-    );
-  }
+  if (!session || path === '/login') return <Login health={health} onLogin={onLogin} />;
   const user = session.user;
   const props = { user, query, health };
   let page;
   let m;
-  if (path === '/downtime') page = <Downtime />;
-  else if (path === '/') page = <Dashboard {...props} />;
+  if (path === '/') page = <Dashboard {...props} />;
   else if (path === '/register') page = <Register {...props} />;
   else if (path === '/unidentified') page = <Unidentified {...props} />;
   else if (path === '/search') page = <Search {...props} />;

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ShieldCheck, Printer, Smartphone, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
+import { ShieldCheck, Smartphone, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
 import { navForRole, isActive, crumbsFor } from './nav.js';
 
 const COLLAPSE_KEY = 'safescan.sidebar.collapsed';
@@ -19,27 +19,6 @@ const initials = (name) =>
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('');
-
-// Layout for logged-out screens (login, downtime sheet without a session).
-export function AuthLayout({ children, path }) {
-  return (
-    <div className="auth-layout">
-      <header className="auth-top no-print">
-        <a className="brand" href="#/login">
-          <ShieldCheck size={22} aria-hidden="true" /> SafeScan
-        </a>
-        {path === '/downtime' && (
-          <a className="btn secondary" href="#/login">
-            Back to log in
-          </a>
-        )}
-      </header>
-      <main id="main" className="auth-main">
-        {children}
-      </main>
-    </div>
-  );
-}
 
 export default function Shell({ user, health, counts, path, logout, children }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -108,10 +87,6 @@ export default function Shell({ user, health, counts, path, logout, children }) 
         </nav>
 
         <div className="sidebar-footer">
-          <a href="#/downtime" className={`nav-item${path === '/downtime' ? ' active' : ''}`} title={collapsed ? 'Downtime sheet' : undefined}>
-            <Printer size={19} aria-hidden="true" className="nav-icon" />
-            <span className="sidebar-text nav-label">Downtime sheet</span>
-          </a>
           <div className="server-info sidebar-text" title={health && health.addresses ? health.addresses.map((a) => `${a.name}: ${a.address}`).join('\n') : undefined}>
             <Smartphone size={15} aria-hidden="true" />
             <span>

@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { ShieldCheck, Eye, EyeOff, Printer, ScanLine, GitMerge, ScrollText, CircleAlert, WifiOff, LogIn } from 'lucide-react';
+import { ShieldCheck, Eye, EyeOff, ScanLine, GitMerge, ScrollText, CircleAlert, LogIn } from 'lucide-react';
 import { post, setSession } from '../api.js';
 import { Field } from '../components.jsx';
 
@@ -15,7 +15,7 @@ const PRINCIPLES = [
 // Friendlier wording for the errors people actually hit at the login screen.
 function loginMessage(err) {
   if (!err) return null;
-  if (err.status === 0) return 'Cannot reach the SafeScan server. Check the network, or use the downtime sheet.';
+  if (err.status === 0) return 'Cannot reach the SafeScan server. Check that it is running and that this computer is on the network.';
   if (err.status === 401) return 'Username or password is incorrect.';
   if (err.status === 429) return 'Too many login attempts. Wait a few minutes and try again.';
   return err.message || 'Login failed. Please try again.';
@@ -89,7 +89,6 @@ export default function Login({ health, onLogin }) {
   const [mustChange, setMustChange] = useState(null);
   const pwId = useId();
   const stations = (health && health.stations) || FALLBACK_STATIONS;
-  const offline = health === null; // undefined = still checking
 
   const submit = async (e) => {
     e.preventDefault();
@@ -122,12 +121,6 @@ export default function Login({ health, onLogin }) {
     />
   ) : (
     <AuthCard title="Sign in to SafeScan" subtitle={(health && health.hospital) || 'Right patient, right record'}>
-      {offline && (
-        <div className="form-error" role="status">
-          <WifiOff size={18} aria-hidden="true" />
-          <span>The SafeScan server is not responding. You can still print the downtime sheet.</span>
-        </div>
-      )}
       <form onSubmit={submit} noValidate>
         <Field label="Username">
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} />
@@ -178,10 +171,6 @@ export default function Login({ health, onLogin }) {
       </aside>
       <main id="main" className="auth-form-side">
         {content}
-        <a className="downtime-link" href="#/downtime">
-          <Printer size={17} aria-hidden="true" />
-          Server or network down? Print the downtime sheet
-        </a>
       </main>
     </div>
   );

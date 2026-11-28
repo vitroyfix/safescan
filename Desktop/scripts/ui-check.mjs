@@ -234,8 +234,6 @@ await page.getByLabel('Action').selectOption('scan');
 await page.getByRole('button', { name: 'Apply filters' }).click();
 await page.waitForTimeout(500);
 await shot('audit-log');
-await page.goto(`${BASE}/#/downtime`);
-await shot('downtime');
 
 if (errors.length) {
   console.log('Browser errors:\n' + errors.join('\n'));

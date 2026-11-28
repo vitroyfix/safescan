@@ -33,7 +33,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   try {
     res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (e) {
-    throw new ApiError(0, { error: 'Cannot reach the SafeScan server. Is it running? Use the downtime sheet if needed.' });
+    throw new ApiError(0, { error: 'Cannot reach the SafeScan server. Check that it is running and that this computer is on the network.' });
   }
   let data = null;
   try {

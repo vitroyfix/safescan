@@ -139,12 +139,6 @@ a:hover { color: var(--accent-dark); }
 .content { flex: 1; overflow-y: auto; outline: none; background: #fff; }
 .content-inner { max-width: 1280px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
 
-/* Logged-out layout (login, downtime without a session) */
-.auth-layout { min-height: 100vh; display: flex; flex-direction: column; background: var(--soft); }
-.auth-top { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1.5rem; }
-.brand { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.2rem; color: var(--accent); text-decoration: none; }
-.auth-main { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 1.5rem 2rem; }
-
 /* ---------- Page header ---------- */
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s5); flex-wrap: wrap; }
 .page-header h1 { margin: 0; }
@@ -296,8 +290,6 @@ tr.clickable:hover td { background: var(--accent-soft); }
 .auth-card-head h1 { font-size: 1.45rem; margin: var(--s3) 0 var(--s1); }
 .auth-card-head p { margin: 0; font-size: 0.93rem; }
 .auth-logo { width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: inline-grid; place-items: center; }
-.downtime-link { display: inline-flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: 0.9rem; text-decoration: none; padding: var(--s2) var(--s3); border-radius: var(--radius); }
-.downtime-link:hover { color: var(--accent-dark); background: var(--surface); }
 @media (max-width: 900px) {
   .auth-split { grid-template-columns: 1fr; }
   .auth-brand { display: none; }
@@ -328,20 +320,14 @@ button.block-link { display: block; margin: var(--s4) auto 0; font-size: 0.9rem;
 .copybox { display: flex; gap: var(--s2); align-items: center; }
 .copybox code { flex: 1; padding: 0.55rem 0.75rem; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); word-break: break-all; font-size: 0.9rem; }
 
-/* ---------- Downtime sheet ---------- */
-.downtime .band { border: 2px solid #000; border-radius: 30px; height: 26mm; margin: 4mm 0; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 3mm; padding: 3mm 8mm; font-size: 12px; }
-.downtime .band div { border-bottom: 1px solid #000; }
-.downtime .line { border-bottom: 1px solid #000; height: 9mm; margin-bottom: 2mm; font-size: 12px; padding-top: 1mm; }
-
 /* ---------- Print ---------- */
 .only-print { display: none; }
 @media print {
   @page { margin: 10mm; }
-  .sidebar, .topbar, .auth-top, .skip-link, nav, .no-print, .btn-row, .segmented, .page-actions { display: none !important; }
+  .sidebar, .topbar, .skip-link, nav, .no-print, .btn-row, .segmented, .page-actions { display: none !important; }
   .app-shell { display: block; height: auto; }
   .content { overflow: visible; }
-  .content-inner, .auth-main { padding: 0; max-width: none; }
-  .auth-layout { background: #fff; }
+  .content-inner { padding: 0; max-width: none; }
   .only-print { display: block; }
   .receipt { border: none; }
   .card, .tile, .table-wrap { box-shadow: none; }

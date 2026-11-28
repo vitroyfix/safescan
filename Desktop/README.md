@@ -83,7 +83,7 @@ The seed data also includes: Wanjiru Kamau (child) and Wanjiku Kamau (adult), wh
 
 ## 4. How the mobile app connects
 
-1. The phone and the PC must be on the **same Wi-Fi**. The footer of the desktop app shows the address, e.g. `Mobile app server: http://192.168.1.20:4000`. `GET /api/health` also lists every address.
+1. The phone and the PC must be on the **same Wi-Fi**. The bottom of the desktop app's sidebar shows the address under **Mobile app server**, e.g. `192.168.1.20:4000`. `GET /api/health` also lists every address.
 2. Open Windows Firewall for port 4000 (section 5).
 3. Flow for the mobile app:
 
@@ -218,7 +218,6 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 - **Records are append-only** (enforced by database triggers). The audit log is append-only too. Every login, search, view, scan (including failed and expired ones), change (with old values), override, near-miss, link and print is audited with user and station.
 - **Auth:** bcrypt hashes, a JWT with 12 h expiry, and a random JWT secret generated on first run and stored in `data/jwt-secret.txt`. Login is rate-limited.
 - **Backups:** a nightly `VACUUM INTO` copy goes to `data/backups/`, keeping the last 14, plus the admin "Back up now" button. Backups are **not encrypted** and stay on the same PC. See the open decisions below.
-- **Downtime:** a printable sheet with paper wristbands and a quick-registration form. It is linked from the login page and the footer, and needs no login.
 - **Network: plain HTTP.** Traffic between the phone and the PC on the local Wi-Fi is **not encrypted**, so anyone on the same network could read it. A real deployment needs one of:
   - **HTTPS** with a certificate the phones trust. Use a hospital internal CA, or a reverse proxy such as Caddy or nginx in front of port 4000 with a certificate for the PC's DNS name. Then close port 4000 to the network and open 443 only.
   - A **VPN or isolated clinical Wi-Fi** (WPA2/3-Enterprise, client isolation off only for this server, no guest access), ideally combined with HTTPS.

@@ -48,7 +48,6 @@ export function isActive(to, path) {
 export function crumbsFor(path) {
   if (path.match(/^\/patients\/\d+\/receipt$/)) return ['Patients', 'Receipt'];
   if (path.startsWith('/patients/')) return ['Patients', 'Patient profile'];
-  if (path === '/downtime') return ['Support', 'Downtime sheet'];
   for (const g of NAV_GROUPS) {
     const item = g.items.find((i) => (i.to === '/' ? path === '/' : path === i.to));
     if (item) return g.label ? [g.label, item.label] : [item.label];

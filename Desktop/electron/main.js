@@ -65,7 +65,7 @@ async function startApp() {
     Menu.buildFromTemplate([
       { label: 'File', submenu: [{ label: 'Print...', accelerator: 'CmdOrCtrl+P', click: () => win && win.webContents.print() }, { type: 'separator' }, { role: 'quit' }] },
       { label: 'View', submenu: [{ role: 'reload' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] },
-      { label: 'Help', submenu: [{ label: 'Downtime sheet', click: () => win && win.loadURL(`http://127.0.0.1:${PORT}/#/downtime`) }, { label: 'Data folder', click: () => shell.openPath(process.env.SAFESCAN_DATA_DIR) }] },
+      { label: 'Help', submenu: [{ label: 'Data folder', click: () => shell.openPath(process.env.SAFESCAN_DATA_DIR) }] },
     ])
   );
 
