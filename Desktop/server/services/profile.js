@@ -189,7 +189,14 @@ function scanSummary(db, user, p) {
   const records = db.all('SELECT * FROM records WHERE patient_id = ? ORDER BY created_at, id', p.id).map(recs.parse);
   const vit = [...records].reverse().find((r) => r.type === 'vitals');
   const alerts = alertsFor(db, p);
+  let reconciled = null;
+  if (p.is_temporary_identity) {
+    const l = db.get("SELECT * FROM patient_links WHERE patient_a = ? AND link_type = 'reconciled_temporary' AND status = 'confirmed' ORDER BY id DESC LIMIT 1", p.id);
+    const real = l ? db.get('SELECT * FROM patients WHERE id = ?', l.patient_b) : null;
+    if (real) reconciled = { patient_id: real.id, patient_number: real.patient_number, name: fullName(real), ...allergyBlock(real) };
+  }
   return {
+    reconciled_to: reconciled,
     patient_id: p.id,
     patient_number: p.patient_number,
     name: fullName(p),
