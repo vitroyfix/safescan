@@ -36,7 +36,11 @@
   --s5: 1.5rem;
   --s6: 2rem;
 
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', Consolas, ui-monospace, monospace;
+  font-family: var(--font-sans);
+  /* Inter alternates: tailed l (cv05) and serifed I (cv08) so l, I and 1 never look alike in names and codes. */
+  font-feature-settings: 'cv05', 'cv08';
   font-size: 16px;
   line-height: 1.5;
   color: var(--text);
@@ -55,7 +59,7 @@ a:hover { color: var(--accent-dark); }
 ::selection { background: var(--accent-soft); }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
-.mono { font-family: Consolas, ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; }
+.mono, code, pre { font-family: var(--font-mono); font-feature-settings: normal; }
 .nowrap { white-space: nowrap; }
 .error-text { color: var(--alert); }
 
@@ -127,7 +131,9 @@ a:hover { color: var(--accent-dark); }
 
 /* Content */
 .content { flex: 1; overflow-y: auto; outline: none; background: #fff; }
-.content-inner { max-width: 1280px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+/* Content fills the width next to the sidebar (left-aligned, not a centred column). */
+.content-inner { --page-px: 2.25rem; --page-pb: 3rem; padding: 1.75rem var(--page-px) var(--page-pb); }
+@media (max-width: 1100px) { .content-inner { --page-px: 1.5rem; } }
 
 /* ---------- Page header ---------- */
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s5); flex-wrap: wrap; }
@@ -221,6 +227,7 @@ th, td { text-align: left; padding: 0.65rem 0.8rem; border-bottom: 1px solid var
 th { background: var(--soft); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
 .table-wrap tr:last-child td { border-bottom: none; }
 tbody tr:hover td { background: #fafbfc; }
+@media (max-width: 1250px) { th, td { padding: 0.6rem 0.5rem; } th { letter-spacing: 0.02em; } }
 tr.clickable { cursor: pointer; }
 tr.clickable:hover td { background: var(--accent-soft); }
 
@@ -271,9 +278,11 @@ tr.clickable:hover td { background: var(--accent-soft); }
 .results-meta strong { color: var(--text); }
 .cell-title { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .cell-sub { color: var(--muted); font-size: 0.83rem; margin-top: 2px; }
+.cell-sub.mono { white-space: nowrap; } /* never split a patient number */
+td .cell-title { min-width: 10rem; }
 tr.clickable:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: -3px; }
 tr.clickable:focus-visible td { background: var(--accent-soft); }
-.form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: var(--s4) calc(-1 * var(--s6)) calc(-1 * var(--s6) - 1rem); padding: var(--s3) var(--s6); background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(6px); border-top: 1px solid var(--line); }
+.form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: var(--s4) calc(-1 * var(--page-px)) calc(-1 * var(--page-pb)); padding: var(--s3) var(--page-px); background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(6px); border-top: 1px solid var(--line); }
 .stat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s3) var(--s5); margin: 0; }
 .stat-list dt { color: var(--muted); font-size: 0.8rem; }
 .stat-list dd { margin: 2px 0 0; font-weight: 600; word-break: break-all; }
@@ -320,7 +329,7 @@ tr.clickable:focus-visible td { background: var(--accent-soft); }
 input[type='search']::-webkit-search-cancel-button { cursor: pointer; }
 
 /* ---------- Scan / Verify ---------- */
-.scan-page { max-width: 880px; }
+.scan-page { max-width: 1040px; }
 .scan-bar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .scan-bar .search-field { min-width: 260px; }
 .scan-hint { flex-basis: 100%; margin: 0; }
@@ -397,9 +406,9 @@ button.block-link { display: block; margin: var(--s4) auto 0; font-size: 0.9rem;
 .receipt { width: 80mm; max-width: 100%; border: 1px dashed #999; padding: 6mm; margin: 0 auto; background: #fff; text-align: center; font-size: 13px; color: #000; }
 .receipt h2 { font-size: 15px; margin: 0 0 4px; }
 .receipt .pname { font-size: 18px; font-weight: 700; margin: 6px 0 2px; }
-.receipt .pnum { font-size: 16px; font-family: Consolas, monospace; font-weight: 700; }
+.receipt .pnum { font-size: 16px; font-family: var(--font-mono); font-weight: 700; }
 .receipt img.qr { width: 46mm; height: 46mm; image-rendering: pixelated; margin: 4px auto; display: block; }
-.receipt .code { font-size: 20px; letter-spacing: 2px; font-family: Consolas, monospace; font-weight: 700; }
+.receipt .code { font-size: 20px; letter-spacing: 2px; font-family: var(--font-mono); font-weight: 700; }
 .receipt .lines { font-weight: 700; margin-top: 6px; }
 .copybox { display: flex; gap: var(--s2); align-items: center; }
 .copybox code { flex: 1; padding: 0.55rem 0.75rem; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); word-break: break-all; font-size: 0.9rem; }
