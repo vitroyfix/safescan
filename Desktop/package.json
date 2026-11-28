@@ -14,7 +14,7 @@
     "web": "npm run build && npm run server",
     "start": "npm run build && electron .",
     "electron": "electron .",
-    "test": "node --test --test-concurrency=1 test/",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "clean": "rimraf client/dist release",
     "dist": "npm run clean && npm run build && electron-builder --win nsis"
   },
