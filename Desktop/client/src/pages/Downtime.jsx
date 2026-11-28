@@ -41,7 +41,6 @@ export default function Downtime() {
           {l}:
         </div>
       ))}
-      <p className="small">DEMO - synthetic data only. Do not write real patient data on demo copies.</p>
     </div>
   );
 }

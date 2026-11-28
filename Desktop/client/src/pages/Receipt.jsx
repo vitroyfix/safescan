@@ -82,7 +82,6 @@ export default function Receipt({ id, query }) {
               ))}
             </div>
             <div className="small">{r.token_kind === 'visit' ? `Valid until ${fmtDate(r.expires_at)}` : 'Valid for this admission'}</div>
-            <div className="demo">DEMO - synthetic data only</div>
           </div>
 
           <div className="btn-row no-print" style={{ justifyContent: 'center' }}>
@@ -118,7 +117,7 @@ export default function Receipt({ id, query }) {
           )}
 
           <div className="card no-print soft">
-            <label>Scan token (for the scan simulator)</label>
+            <label>Scan token (paste into Scan / Verify)</label>
             <div className="copybox">
               <code>{r.token}</code>
               <CopyButton text={r.token} label="Copy token" />

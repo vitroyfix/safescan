@@ -67,7 +67,7 @@ await page.getByText('Scan required.').waitFor();
 await shot('scan-gate-blocked');
 await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
 
-step('nurse1 scans in the simulator, read-back, confirm');
+step('nurse1 scans in Scan / Verify, read-back, confirm');
 await page.goto(`${BASE}/#/scan`);
 await page.locator('input.mono').fill(token);
 await page.getByRole('button', { name: 'Scan', exact: true }).click();

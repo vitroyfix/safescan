@@ -2,7 +2,7 @@
   "name": "safescan",
   "productName": "SafeScan",
   "version": "1.0.0",
-  "description": "SafeScan - right patient, right record. Desktop app and backend API (DEMO - synthetic data only).",
+  "description": "SafeScan - right patient, right record. Desktop app and backend API.",
   "main": "electron/main.js",
   "private": true,
   "scripts": {
@@ -50,7 +50,7 @@
   "build": {
     "appId": "ke.co.gnrsh.safescan",
     "productName": "SafeScan",
-    "copyright": "SafeScan hackathon team - DEMO, synthetic data only",
+    "copyright": "SafeScan team",
     "directories": {
       "buildResources": "build",
       "output": "release"

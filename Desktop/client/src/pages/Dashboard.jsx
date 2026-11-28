@@ -50,7 +50,7 @@ export default function Dashboard({ user }) {
           Search
         </a>
         <a className="btn big" href="#/scan">
-          Scan simulator
+          Scan / Verify
         </a>
       </div>
       {data && data.overrides_today > 0 && (

@@ -48,6 +48,8 @@ If the database is empty on first start, the demo data is loaded automatically.
 
 ## 2. Demo logins
 
+These accounts are created by `npm run seed`. They are listed **only here**: the login screen does not show them.
+
 Password for all: **`demo1234`**. Choose the station at login: it is per session or device, not fixed per user.
 
 | Username | Role | Name (synthetic) |
@@ -61,12 +63,14 @@ Password for all: **`demo1234`**. Choose the station at login: it is per session
 
 Demo mode is on by default, so seeded users are not forced to change their password. Set `SAFESCAN_DEMO=0` to require a password change at first login. In that mode, every API call except the change-password call is refused until the password is changed.
 
+**Running in production:** set `SAFESCAN_DEMO=0` before starting the app (for example `$env:SAFESCAN_DEMO="0"; npm start` in PowerShell). Every seeded account then has to choose a new password at first login, so `demo1234` stops working after that first login. Do not load the synthetic seed data on a machine that will hold real patient data.
+
 ## 3. Demo walk-through (definition of done)
 
 1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. A **NAME ALERT** appears side by side with *Mohammed Ali Hassan* (and the seeded *Muhammad Aly Hasan*). Each card says why it was flagged and what would settle it. You must choose Same or Different for each one before saving.
 2. Save, then print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
 3. Log in as **nurse1**. Open the patient and press **Add vitals**. The save is **blocked** ("Scan required"), with the option of an override reason that is logged.
-4. Open **Scan simulator**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
+4. Open **Scan / Verify**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
 5. Log in as **lab1**. Scan and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
 6. Scan again as another user. **Last seen by** has changed. Press **Not the right patient**: a near-miss is logged and appears on the dashboard and the near-miss page.
 7. **Quick unidentified registration** creates *Unknown Male 2* with a code straight away. Use **Propose link** to link it to a real record (nurse1). A different person (doctor1) must confirm in **Reconciliation**. Nothing is deleted. Entries made while unidentified wait for review before they join the real patient's history.

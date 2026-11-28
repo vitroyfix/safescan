@@ -135,7 +135,7 @@ export default function Profile({ id, user }) {
             </div>
           ) : (
             <div>
-              Not scanned by you in the last 10 minutes. Adding records needs a scan + read-back, or an override reason. <a href="#/scan">Open scan simulator</a>
+              Not scanned by you in the last 10 minutes. Adding records needs a scan + read-back, or an override reason. <a href="#/scan">Open Scan / Verify</a>
             </div>
           )}
         </div>

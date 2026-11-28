@@ -122,7 +122,7 @@ tr.clickable:hover td { background: var(--accent-soft); }
 .modal { background: #fff; border-radius: 10px; padding: 1.25rem 1.5rem; width: 100%; max-width: 640px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
 .modal.wide { max-width: 980px; }
 
-/* Phone frame for scan simulator */
+/* Phone-style result frame (Scan / Verify) */
 .phone { max-width: 440px; border: 10px solid #222; border-radius: 28px; padding: 1rem; margin: 0 auto; background: #fff; }
 .phone .big-name { font-size: 1.5rem; font-weight: 700; }
 
@@ -137,7 +137,6 @@ tr.clickable:hover td { background: var(--accent-soft); }
 .receipt img.qr { width: 46mm; height: 46mm; image-rendering: pixelated; margin: 4px auto; display: block; }
 .receipt .code { font-size: 20px; letter-spacing: 2px; font-family: Consolas, monospace; font-weight: 700; }
 .receipt .lines { font-weight: 700; margin-top: 6px; }
-.receipt .demo { margin-top: 6px; font-size: 11px; }
 .copybox { display: flex; gap: 0.5rem; align-items: center; }
 .copybox code { flex: 1; padding: 0.55rem; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; word-break: break-all; font-size: 0.95rem; }
 

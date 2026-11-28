@@ -57,11 +57,6 @@ export default function Login({ health, onLogin }) {
           {busy ? 'Logging in...' : 'Log in'}
         </button>
       </form>
-      {health && health.demo && (
-        <div className="plain-box small">
-          <strong>Demo logins</strong> (synthetic data only): reception1, nurse1, nurse2, doctor1, lab1, admin. Password: <span className="mono">demo1234</span>
-        </div>
-      )}
       <p className="small">
         Server or network down? Print the <a href="#/downtime">downtime sheet</a>.
       </p>

@@ -74,7 +74,7 @@ async function startApp() {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    title: 'SafeScan - DEMO (synthetic data only)',
+    title: 'SafeScan',
     backgroundColor: '#ffffff',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

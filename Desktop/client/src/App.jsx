@@ -7,7 +7,7 @@ import Unidentified from './pages/Unidentified.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Search from './pages/Search.jsx';
 import Profile from './pages/Profile.jsx';
-import ScanSimulator from './pages/ScanSimulator.jsx';
+import ScanVerify from './pages/ScanVerify.jsx';
 import Alerts from './pages/Alerts.jsx';
 import Reconcile from './pages/Reconcile.jsx';
 import NearMisses from './pages/NearMisses.jsx';
@@ -28,7 +28,7 @@ const NAV = [
   { to: '/register', label: 'Register', roles: ['reception', 'admin'] },
   { to: '/unidentified', label: 'Unidentified', roles: ['reception', 'nurse', 'doctor', 'admin'] },
   { to: '/search', label: 'Search', roles: null },
-  { to: '/scan', label: 'Scan simulator', roles: null },
+  { to: '/scan', label: 'Scan / Verify', roles: null },
   { to: '/alerts', label: 'Name alerts', roles: ['reception', 'nurse', 'doctor', 'admin'] },
   { to: '/reconcile', label: 'Reconciliation', roles: null },
   { to: '/near-misses', label: 'Near-misses', roles: null },
@@ -88,7 +88,7 @@ export default function App() {
   else if (path === '/search') page = <Search {...props} />;
   else if ((m = path.match(/^\/patients\/(\d+)\/receipt$/))) page = <Receipt {...props} id={m[1]} />;
   else if ((m = path.match(/^\/patients\/(\d+)$/))) page = <Profile {...props} id={m[1]} key={m[1]} />;
-  else if (path === '/scan') page = <ScanSimulator {...props} />;
+  else if (path === '/scan') page = <ScanVerify {...props} />;
   else if (path === '/alerts') page = <Alerts {...props} />;
   else if (path === '/reconcile') page = <Reconcile {...props} />;
   else if (path === '/near-misses') page = <NearMisses {...props} />;
@@ -128,7 +128,6 @@ function Shell({ session, health, logout, path, children }) {
       </header>
       <main>{children}</main>
       <footer className="bottom">
-        <strong>DEMO - synthetic data only</strong>
         <span>
           Mobile app server: <strong className="mono">{server || 'server not reachable'}</strong>
           {health && health.addresses && health.addresses.length > 1 && (
