@@ -83,7 +83,7 @@ The seed data also includes: Wanjiru Kamau (child) and Wanjiku Kamau (adult), wh
 
 ## 4. How the mobile app connects
 
-1. The phone and the PC must be on the **same Wi-Fi**. The bottom of the desktop app's sidebar shows the address under **Mobile app server**, e.g. `192.168.1.20:4000`. `GET /api/health` also lists every address.
+1. The phone and the PC must be on the **same Wi-Fi**. The server prints the address when it starts (e.g. `Mobile app server: http://192.168.1.20:4000`), and `GET /api/health` lists every address.
 2. Open Windows Firewall for port 4000 (section 5).
 3. Flow for the mobile app:
 

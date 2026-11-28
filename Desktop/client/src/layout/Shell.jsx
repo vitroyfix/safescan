@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ShieldCheck, Smartphone, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
+import { ShieldCheck, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
 import { navForRole, isActive, crumbsFor } from './nav.js';
 
 const COLLAPSE_KEY = 'safescan.sidebar.collapsed';
@@ -36,9 +36,6 @@ export default function Shell({ user, health, counts, path, logout, children }) 
 
   const groups = navForRole(user.role);
   const crumbs = crumbsFor(path);
-  const online = !!health;
-  const checking = health === undefined;
-  const server = health ? health.server_url : null;
 
   return (
     <div className={`app-shell${collapsed ? ' collapsed' : ''}`}>
@@ -87,13 +84,6 @@ export default function Shell({ user, health, counts, path, logout, children }) 
         </nav>
 
         <div className="sidebar-footer">
-          <div className="server-info sidebar-text" title={health && health.addresses ? health.addresses.map((a) => `${a.name}: ${a.address}`).join('\n') : undefined}>
-            <Smartphone size={15} aria-hidden="true" />
-            <span>
-              <small>Mobile app server</small>
-              <span className="mono" title={server || undefined}>{server ? server.replace(/^https?:\/\//, '') : 'Not reachable'}</span>
-            </span>
-          </div>
           <button type="button" className="collapse-btn" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             <span className="sidebar-text">Collapse</span>
@@ -115,10 +105,6 @@ export default function Shell({ user, health, counts, path, logout, children }) 
             <span className="chip" title="Station for this session">
               <MapPin size={15} aria-hidden="true" />
               {user.station}
-            </span>
-            <span className={`status ${online ? 'ok' : checking ? 'checking' : 'down'}`} title={server ? `Server: ${server}` : checking ? 'Checking the server...' : 'The SafeScan server is not reachable'}>
-              <span className="dot" aria-hidden="true" />
-              {online ? 'Online' : checking ? 'Connecting' : 'Offline'}
             </span>
             <UserMenu user={user} logout={logout} />
           </div>
