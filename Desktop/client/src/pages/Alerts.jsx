@@ -62,10 +62,12 @@ export default function Alerts() {
       )}
       {data &&
         data[tab].map((item) => (
-          <div key={item.key} className="card soft">
-            <span className={`badge ${item.type === 'family' ? '' : 'red'}`}>{alertLabel(item.type, item.family_kind)}</span>
-            {item.decision && <span className="badge" style={{ marginLeft: 6 }}>Previously: not sure ({item.decision.by})</span>}
-            <div className="pair" style={{ marginTop: '0.5rem' }}>
+          <div key={item.key} className="card review-card">
+            <div className="review-head">
+              <span className={`badge ${item.type === 'family' ? '' : 'red'}`}>{alertLabel(item.type, item.family_kind)}</span>
+              {item.decision && <span className="badge">Previously: not sure ({item.decision.by})</span>}
+            </div>
+            <div className="pair">
               <PersonCard p={item.a} highlight={[...item.conflicting_identifiers, ...item.matching_identifiers]}>
                 <a href={`#/patients/${item.a.id}`}>Open record</a>
               </PersonCard>
@@ -77,7 +79,7 @@ export default function Alerts() {
             <Field label="Note (optional)">
               <input value={notes[item.key] || ''} onChange={(e) => setNotes({ ...notes, [item.key]: e.target.value })} placeholder="e.g. Checked ID cards" />
             </Field>
-            <div className="btn-row">
+            <div className="btn-row review-actions">
               {item.type === 'family' ? (
                 <>
                   <button className="secondary" onClick={() => decide(item, 'different')}>

@@ -37,45 +37,58 @@ export default function Unidentified() {
         description="For injured, unconscious or confused patients with no ID. Treatment comes first: this takes seconds and gives a temporary identity and a code immediately."
       />
       <form onSubmit={submit}>
-        <div className="grid2">
-          <Field label="Sex">
-            <div className="btn-row" style={{ margin: 0 }}>
-              {['male', 'female', 'unknown'].map((s) => (
-                <label key={s} className="check" style={{ marginRight: '1rem' }}>
-                  <input type="radio" name="sex" value={s} checked={f.sex === s} onChange={set('sex')} /> {s === 'unknown' ? 'Unknown' : s[0].toUpperCase() + s.slice(1)}
-                </label>
-              ))}
-            </div>
+        <fieldset>
+          <legend>Patient</legend>
+          <div className="grid2">
+            <Field label="Sex">
+              <div className="radio-pills" role="radiogroup" aria-label="Sex">
+                {['male', 'female', 'unknown'].map((v) => (
+                  <label key={v} className={`radio-pill${f.sex === v ? ' selected' : ''}`}>
+                    <input type="radio" name="sex" value={v} checked={f.sex === v} onChange={set('sex')} /> {v === 'unknown' ? 'Unknown' : v[0].toUpperCase() + v.slice(1)}
+                  </label>
+                ))}
+              </div>
+            </Field>
+            <Field label="Estimated age range *">
+              <select value={f.estimated_age_range} onChange={set('estimated_age_range')}>
+                <option value="">Choose...</option>
+                {AGE_RANGES.map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>How they arrived</legend>
+          <div className="grid2">
+            <Field label="Where found">
+              <input value={f.found_location} onChange={set('found_location')} placeholder="e.g. Thika Road near Roysambu" />
+            </Field>
+            <Field label="Who brought them (name, phone, role)">
+              <input value={f.brought_by} onChange={set('brought_by')} placeholder="e.g. Police officer No. 1234 / passer-by" />
+            </Field>
+            <Field label="Arrival time">
+              <input type="datetime-local" value={f.arrival_time} onChange={set('arrival_time')} />
+            </Field>
+            <Field label="Source of these details" hint="Who told you, or 'observed by me'.">
+              <input value={f.identity_source} onChange={set('identity_source')} placeholder="e.g. Observed by triage nurse; told by ambulance crew" />
+            </Field>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Description</legend>
+          <Field label="Descriptive notes (scars, tattoos, clothing, belongings)" hint='No photos or fingerprints are taken. A temporary name such as "Unknown Male 3" is assigned automatically.'>
+            <textarea rows={4} value={f.descriptive_notes} onChange={set('descriptive_notes')} />
           </Field>
-          <Field label="Estimated age range *">
-            <select value={f.estimated_age_range} onChange={set('estimated_age_range')}>
-              <option value="">Choose...</option>
-              {AGE_RANGES.map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Where found">
-            <input value={f.found_location} onChange={set('found_location')} placeholder="e.g. Thika Road near Roysambu" />
-          </Field>
-          <Field label="Who brought them (name, phone, role)">
-            <input value={f.brought_by} onChange={set('brought_by')} placeholder="e.g. Police officer No. 1234 / passer-by" />
-          </Field>
-          <Field label="Arrival time">
-            <input type="datetime-local" value={f.arrival_time} onChange={set('arrival_time')} />
-          </Field>
-          <Field label="Source of these details" hint="Who told you, or 'observed by me'.">
-            <input value={f.identity_source} onChange={set('identity_source')} placeholder="e.g. Observed by triage nurse; told by ambulance crew" />
-          </Field>
-        </div>
-        <Field label="Descriptive notes (scars, tattoos, clothing, belongings)">
-          <textarea rows={4} value={f.descriptive_notes} onChange={set('descriptive_notes')} />
-        </Field>
-        <p className="small muted">No photos or fingerprints are taken. A temporary name such as "Unknown Male 3" is assigned automatically.</p>
+        </fieldset>
         <ErrorBox error={err} />
-        <button className="big" type="submit" disabled={busy || !f.estimated_age_range}>
-          {busy ? 'Saving...' : 'Register and print band/receipt'}
-        </button>
+        <div className="form-actions">
+          <button className="big" type="submit" disabled={busy || !f.estimated_age_range}>
+            {busy ? 'Saving...' : 'Register and print band/receipt'}
+          </button>
+          {!f.estimated_age_range && <span className="muted small">Choose an estimated age range to continue.</span>}
+        </div>
       </form>
     </div>
   );

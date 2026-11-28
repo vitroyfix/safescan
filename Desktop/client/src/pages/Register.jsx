@@ -99,7 +99,7 @@ export default function Register() {
   if (matches) {
     return (
       <div>
-        <h1>Check before saving</h1>
+        <PageHeader title="Check before saving" description="Compare each record carefully before creating a new patient." />
         <div className="alert">
           <strong className="tag">Possible matches found.</strong> A name is a label, not an identity. For each record below choose <strong>Same person</strong> or{' '}
           <strong>Different person</strong>. Records are never merged.
@@ -140,15 +140,15 @@ export default function Register() {
             <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder='e.g. "Checked national ID card: different number"' />
           </Field>
         )}
-        <div className="btn-row">
+        <div className="form-actions">
           <button className="big" disabled={busy || !allDecided || (needReason && reason.trim().length < 3)} onClick={saveNew}>
             Save as a NEW patient
           </button>
           <button className="secondary big" onClick={() => setMatches(null)}>
             Back to the form
           </button>
+          {!allDecided && <span className="muted small">Choose an answer for every record above first.</span>}
         </div>
-        {!allDecided && <p className="muted small">Choose an answer for every record above first.</p>}
       </div>
     );
   }
@@ -268,9 +268,12 @@ export default function Register() {
           )}
         </fieldset>
         <ErrorBox error={err} />
-        <button type="submit" className="big" disabled={busy}>
-          {busy ? 'Checking...' : 'Check for matches and save'}
-        </button>
+        <div className="form-actions">
+          <button type="submit" className="big" disabled={busy}>
+            {busy ? 'Checking...' : 'Check for matches and save'}
+          </button>
+          <span className="muted small">Possible matches are shown before anything is saved.</span>
+        </div>
       </form>
     </div>
   );

@@ -49,16 +49,17 @@ export default function Reconcile({ user }) {
       )}
       {data &&
         data.links.map((l) => (
-          <div className="card soft" key={l.id}>
-            <div>
-              <span className="badge">{cap(l.link_type)}</span> <span className="badge">{l.status}</span>{' '}
+          <div className="card review-card" key={l.id}>
+            <div className="review-head">
+              <span className="badge accent">{cap(l.link_type)}</span>
+              <span className="badge">{l.status}</span>
               <span className="small muted">
                 Proposed by <strong>{l.proposed_by_name}</strong> {fmtDate(l.created_at)}
                 {l.confirmed_by_name ? ` · confirmed by ${l.confirmed_by_name} ${fmtDate(l.confirmed_at)}` : ''}
                 {l.reversed_by_name ? ` · reversed by ${l.reversed_by_name}: ${l.reverse_reason}` : ''}
               </span>
             </div>
-            <div className="pair" style={{ marginTop: '0.5rem' }}>
+            <div className="pair">
               <PersonCard p={l.a} title={l.a.is_temporary_identity ? 'Temporary record' : 'Record A'}>
                 {l.a.is_temporary_identity && (
                   <div className="small" style={{ marginTop: 6 }}>
@@ -90,7 +91,7 @@ export default function Reconcile({ user }) {
               </div>
             )}
             {l.records_pending_review > 0 && <p className="small">{l.records_pending_review} entr{l.records_pending_review === 1 ? 'y' : 'ies'} made while unidentified will need review after confirmation.</p>}
-            <div className="btn-row">
+            <div className="btn-row review-actions">
               {l.status === 'proposed' &&
                 (l.can_confirm ? (
                   <button onClick={() => confirm(l)}>Confirm link (I am the second person)</button>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ScanLine, CircleCheck } from 'lucide-react';
 import { get, post } from '../api.js';
 import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, alertLabel, PageHeader } from '../components.jsx';
 
@@ -13,7 +14,6 @@ export default function ScanVerify({ user }) {
   const [reason, setReason] = useState('');
   const [session, setSession] = useState(null);
   const [result, setResult] = useState(null);
-  const [showRaw, setShowRaw] = useState(false);
 
   const reset = () => {
     setScan(null);
@@ -57,17 +57,29 @@ export default function ScanVerify({ user }) {
   const p = scan && scan.patient;
   const dobOptional = p && (!p.date_of_birth || p.dob_is_estimated);
 
+  const READBACK_MODES = [
+    ['patient', 'Patient answered'],
+    ['guardian', 'Guardian answered'],
+    ['band_only', 'Band only (cannot answer)'],
+  ];
+
   return (
-    <div>
+    <div className="scan-page">
       <PageHeader
         title="Scan / Verify"
-        description={`Scan a receipt with a barcode scanner, paste a token, or type the printed fallback code, then confirm the patient with a read-back. Scans are logged as ${user.full_name} at ${user.station}.`}
+        description="Scan a receipt or band with a barcode scanner, paste a token, or type the printed fallback code. Then confirm the patient with a read-back."
       />
-      <form onSubmit={doScan} className="btn-row">
-        <input style={{ flex: 1, fontSize: '1.1rem' }} className="mono" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Paste token or type code like K7QM-3XHP" autoFocus />
+      <form onSubmit={doScan} className="card scan-bar">
+        <div className="search-field">
+          <ScanLine size={20} aria-hidden="true" />
+          <input className="mono" aria-label="Scan token or fallback code" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Scan, paste a token, or type a code like K7QM-3XHP" autoFocus />
+        </div>
         <button type="submit" className="big" disabled={!token.trim()}>
           Scan
         </button>
+        <p className="hint scan-hint">
+          Logged as <strong>{user.full_name}</strong> at <strong>{user.station}</strong>.
+        </p>
       </form>
 
       {result === 'wrong' && (
@@ -78,12 +90,35 @@ export default function ScanVerify({ user }) {
       <ErrorBox error={err} />
 
       {p && (
-        <div className="phone">
+        <div className="card scan-result">
           {p.reconciled_to && (
             <div className="notice">
               <strong>Now identified as {p.reconciled_to.name}</strong> ({p.reconciled_to.patient_number}). Use their record. Allergies: {p.reconciled_to.allergy_status === 'known' ? p.reconciled_to.allergies : cap(p.reconciled_to.allergy_status)}
             </div>
           )}
+
+          <div className="scan-identity">
+            <div>
+              <div className="big-name">{p.name}</div>
+              <div className="meta-list">
+                <span className="mono">{p.patient_number}</span>
+                <span>{cap(p.sex)}</span>
+                {(p.age != null || p.estimated_age_range) && <span>{p.age != null ? `${p.age} y` : `~${p.estimated_age_range}`}</span>}
+                <span>{cap(p.patient_type)}</span>
+                {p.ward && (
+                  <strong>
+                    {p.ward} {p.bed}
+                  </strong>
+                )}
+              </div>
+            </div>
+            {session && (
+              <span className="badge accent badge-lg">
+                <CircleCheck size={16} aria-hidden="true" /> Confirmed
+              </span>
+            )}
+          </div>
+
           <AllergyBanner p={p} compact />
           {p.name_alerts.map((a) => (
             <div className="alert small" key={a.other.id}>
@@ -96,112 +131,101 @@ export default function ScanVerify({ user }) {
               <span className="badge">{alertLabel(a.type, a.family_kind)}</span> {a.other.name} ({a.other.patient_number}). Confirm first name and DOB.
             </div>
           ))}
-          <div className="big-name">{p.name}</div>
-          <div>
-            <span className="mono">{p.patient_number}</span> · {cap(p.sex)} · {p.age != null ? `${p.age} y` : p.estimated_age_range ? `~${p.estimated_age_range}` : ''} · {cap(p.patient_type)}
-          </div>
-          {p.ward && (
-            <div style={{ fontWeight: 700 }}>
-              {p.ward} {p.bed}
-            </div>
-          )}
-          {p.is_temporary_identity && <div className="small">Description: {p.identity_notes || '-'}</div>}
-          <div className="small" style={{ marginTop: '0.5rem' }}>
-            <strong>Last seen by:</strong>{' '}
-            {p.last_seen_by ? `${p.last_seen_by.name} (${p.last_seen_by.role}), ${p.last_seen_by.station}, ${ago(p.last_seen_by.at)}` : 'nobody yet'}
-          </div>
-          {p.clinical_visible && (
-            <div className="small" style={{ marginTop: '0.5rem' }}>
-              {p.current_medication && (
-                <div>
-                  <strong>Current medication:</strong> {p.current_medication}
-                </div>
-              )}
-              {p.latest_vitals && (
-                <div>
-                  <strong>Latest vitals:</strong> {p.latest_vitals.temperature != null && `T ${p.latest_vitals.temperature}°C `}
+
+          <dl className="kv scan-facts">
+            <dt>Last seen by</dt>
+            <dd>{p.last_seen_by ? `${p.last_seen_by.name} (${p.last_seen_by.role}), ${p.last_seen_by.station}, ${ago(p.last_seen_by.at)}` : 'Nobody yet'}</dd>
+            {p.is_temporary_identity && (
+              <>
+                <dt>Description</dt>
+                <dd>{p.identity_notes || '–'}</dd>
+              </>
+            )}
+            {p.clinical_visible && p.current_medication && (
+              <>
+                <dt>Current medication</dt>
+                <dd>{p.current_medication}</dd>
+              </>
+            )}
+            {p.clinical_visible && p.latest_vitals && (
+              <>
+                <dt>Latest vitals</dt>
+                <dd>
+                  {p.latest_vitals.temperature != null && `T ${p.latest_vitals.temperature}°C `}
                   {p.latest_vitals.bp_systolic != null && `BP ${p.latest_vitals.bp_systolic}/${p.latest_vitals.bp_diastolic} `}
-                  {p.latest_vitals.pulse != null && `P ${p.latest_vitals.pulse}`} ({ago(p.latest_vitals.at)})
-                </div>
-              )}
-              {p.lab_tests && p.lab_tests.length > 0 && (
-                <div>
-                  <strong>Lab:</strong>{' '}
+                  {p.latest_vitals.pulse != null && `P ${p.latest_vitals.pulse}`} <span className="muted">({ago(p.latest_vitals.at)})</span>
+                </dd>
+              </>
+            )}
+            {p.clinical_visible && p.lab_tests && p.lab_tests.length > 0 && (
+              <>
+                <dt>Lab</dt>
+                <dd>
                   {p.lab_tests.map((l) => (
-                    <span key={l.id} style={{ marginRight: 8 }}>
-                      {l.test_name}: {cap(l.status)} {l.stale && <span className="badge red">STALE</span>}
-                      {l.flagged && <span className="badge red">abnormal</span>}
+                    <span key={l.id} style={{ marginRight: 10 }}>
+                      {l.test_name}: {cap(l.status)} {l.stale && <span className="badge red">STALE</span>} {l.flagged && <span className="badge red">abnormal</span>}
                     </span>
                   ))}
-                </div>
-              )}
-            </div>
-          )}
+                </dd>
+              </>
+            )}
+          </dl>
 
-          <hr />
-          {session ? (
-            <div>
-              <div className="notice">
-                <strong>✓ Identity confirmed</strong> ({session.readback_mode.replace('_', ' ')}). You can add records for this patient until {fmtDate(session.expires_at)} (10 minutes).
-              </div>
-              <div className="btn-row">
-                <a className="btn" href={`#/patients/${p.patient_id}`}>
-                  Open patient / add records
-                </a>
-                <button className="secondary" onClick={reset}>
-                  Next scan
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <h3 style={{ marginTop: 0 }}>Read-back</h3>
-              <p className="small">{scan.instructions}</p>
-              {[
-                ['patient', 'Patient answered'],
-                ['guardian', 'Guardian answered'],
-                ['band_only', 'Band only (unconscious / cannot answer)'],
-              ].map(([m, label]) => (
-                <label key={m} className="check">
-                  <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} disabled={p.is_temporary_identity && m !== 'band_only'} /> {label}
-                </label>
-              ))}
-              {mode !== 'band_only' ? (
-                <div className="card soft" style={{ marginTop: '0.5rem' }}>
-                  <label className="check">
-                    <input type="checkbox" checked={nameOk} onChange={(e) => setNameOk(e.target.checked)} /> {mode === 'guardian' ? 'Guardian' : 'Patient'} said the full name and it matches
-                  </label>
-                  <label className="check">
-                    <input type="checkbox" checked={dobOk} onChange={(e) => setDobOk(e.target.checked)} /> Date of birth matches {p.date_of_birth ? `(${fmtDate(p.date_of_birth, false)})` : ''}
-                    {dobOptional && <span className="muted small">&nbsp;(estimated DOB: optional)</span>}
-                  </label>
+          <div className="scan-step">
+            {session ? (
+              <>
+                <div className="notice">
+                  <strong>✓ Identity confirmed</strong> ({session.readback_mode.replace('_', ' ')}). You can add records for this patient until {fmtDate(session.expires_at)} (10 minutes).
                 </div>
-              ) : (
-                <Field label="Reason for band-only (required)">
-                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Unconscious" />
-                </Field>
-              )}
-              <div className="btn-row">
-                <button className="big" onClick={confirm} disabled={mode === 'band_only' && reason.trim().length < 3}>
-                  Confirm
-                </button>
-                <button className="danger big" onClick={wrong}>
-                  Not the right patient
-                </button>
-              </div>
-              {mode !== 'band_only' && (!nameOk || (!dobOk && !dobOptional)) && <p className="small muted">Pressing Confirm with an unticked box records a failed read-back.</p>}
-            </div>
-          )}
+                <div className="btn-row">
+                  <a className="btn" href={`#/patients/${p.patient_id}`}>
+                    Open patient / add records
+                  </a>
+                  <button className="secondary" onClick={reset}>
+                    Next scan
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>Read-back</h2>
+                <p className="muted small">{scan.instructions}</p>
+                <div className="radio-pills" role="radiogroup" aria-label="Who answered">
+                  {READBACK_MODES.map(([m, label]) => (
+                    <label key={m} className={`radio-pill${mode === m ? ' selected' : ''}${p.is_temporary_identity && m !== 'band_only' ? ' disabled' : ''}`}>
+                      <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} disabled={p.is_temporary_identity && m !== 'band_only'} /> {label}
+                    </label>
+                  ))}
+                </div>
+                {mode !== 'band_only' ? (
+                  <div className="checklist">
+                    <label className="check">
+                      <input type="checkbox" checked={nameOk} onChange={(e) => setNameOk(e.target.checked)} /> {mode === 'guardian' ? 'Guardian' : 'Patient'} said the full name and it matches
+                    </label>
+                    <label className="check">
+                      <input type="checkbox" checked={dobOk} onChange={(e) => setDobOk(e.target.checked)} /> Date of birth matches {p.date_of_birth ? `(${fmtDate(p.date_of_birth, false)})` : ''}
+                      {dobOptional && <span className="muted small">&nbsp;(estimated DOB: optional)</span>}
+                    </label>
+                  </div>
+                ) : (
+                  <Field label="Reason for band-only (required)">
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Unconscious" />
+                  </Field>
+                )}
+                <div className="btn-row">
+                  <button className="big" onClick={confirm} disabled={mode === 'band_only' && reason.trim().length < 3}>
+                    Confirm
+                  </button>
+                  <button className="danger big" onClick={wrong}>
+                    Not the right patient
+                  </button>
+                </div>
+                {mode !== 'band_only' && (!nameOk || (!dobOk && !dobOptional)) && <p className="small muted">Pressing Confirm with an unticked box records a failed read-back.</p>}
+              </>
+            )}
+          </div>
         </div>
       )}
-      {scan && (
-        <p className="small" style={{ textAlign: 'center' }}>
-          <button className="link" onClick={() => setShowRaw(!showRaw)}>
-            {showRaw ? 'Hide' : 'Show'} raw JSON (what the mobile app receives)
-          </button>
-        </p>
-      )}
-      {showRaw && scan && <pre className="card small" style={{ overflow: 'auto', maxHeight: 400 }}>{JSON.stringify(scan, null, 2)}</pre>}
     </div>
   );
 }

@@ -6,6 +6,14 @@ import { go } from '../App.jsx';
 const CLINICAL = ['nurse', 'doctor', 'lab'];
 const RECORD_ROLES = { vitals: ['nurse', 'doctor'], lab_test: ['nurse', 'doctor', 'lab'], note: ['nurse', 'doctor', 'lab'], medication: ['nurse', 'doctor'] };
 
+const initialsOf = (name) =>
+  (name || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('');
+
 export function describeRecord(r) {
   const d = r.data || {};
   if (r.type === 'vitals') {
@@ -58,27 +66,49 @@ export default function Profile({ id, user }) {
   return (
     <div>
       {msg && <div className="notice">{msg}</div>}
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div>
-          <h1 style={{ marginBottom: 0 }}>
+      <div className="patient-header">
+        <span className="patient-avatar" aria-hidden="true">
+          {initialsOf(p.name)}
+        </span>
+        <div className="patient-head-main">
+          <h1>
             {p.name} {p.is_temporary_identity && <span className="badge">temporary identity</span>} {p.anonymised_at && <span className="badge">anonymised</span>}
+            {p.status === 'discharged' && <span className="badge">discharged</span>}
           </h1>
-          <div style={{ fontSize: '1.1rem' }}>
-            <span className="mono">{p.patient_number}</span> · {cap(p.sex)} · {fmtAge(p)} · DOB {fmtDob(p)} · {cap(p.patient_type)}
+          <dl className="patient-meta">
+            <div>
+              <dt>Patient no.</dt>
+              <dd className="mono">{p.patient_number}</dd>
+            </div>
+            <div>
+              <dt>Sex</dt>
+              <dd>{cap(p.sex)}</dd>
+            </div>
+            <div>
+              <dt>Age</dt>
+              <dd>{fmtAge(p)}</dd>
+            </div>
+            <div>
+              <dt>Date of birth</dt>
+              <dd>{fmtDob(p)}</dd>
+            </div>
+            <div>
+              <dt>Type</dt>
+              <dd>{cap(p.patient_type)}</dd>
+            </div>
             {adm && (
-              <strong>
-                {' '}
-                · {adm.ward} {adm.bed}
-              </strong>
+              <div>
+                <dt>Ward / bed</dt>
+                <dd>
+                  {adm.ward} {adm.bed}
+                </dd>
+              </div>
             )}
-            {p.status === 'discharged' && <span className="badge" style={{ marginLeft: 6 }}>discharged</span>}
-          </div>
+          </dl>
         </div>
       </div>
 
-      <div style={{ marginTop: '0.75rem' }}>
-        <AllergyBanner p={p} />
-      </div>
+      <AllergyBanner p={p} />
       {['nurse', 'doctor'].includes(role) && p.allergy_status === 'not_recorded' && (
         <div className="btn-row" style={{ marginTop: '-0.5rem' }}>
           <button className="secondary" onClick={() => setModal('allergy')}>
@@ -115,7 +145,7 @@ export default function Profile({ id, user }) {
 
       <div className="pair">
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Last seen by</h3>
+          <h3 className="card-title">Last seen by</h3>
           {data.last_seen_by ? (
             <div>
               <strong>{data.last_seen_by.name}</strong> ({data.last_seen_by.role}) at {data.last_seen_by.station}
@@ -128,7 +158,7 @@ export default function Profile({ id, user }) {
           )}
         </div>
         <div className={`card${data.my_scan_session ? '' : ' soft'}`}>
-          <h3 style={{ marginTop: 0 }}>Your scan check</h3>
+          <h3 className="card-title">Your scan check</h3>
           {data.my_scan_session ? (
             <div>
               <span className="badge accent">✓ Identity confirmed</span> by you ({data.my_scan_session.readback_mode.replace('_', ' ')}). {sessionLeft} min left to add records.
@@ -141,65 +171,69 @@ export default function Profile({ id, user }) {
         </div>
       </div>
 
-      <div className="btn-row">
-        {can('vitals') && <button onClick={() => setModal('vitals')}>Add vitals</button>}
-        {can('lab_test') && <button onClick={() => setModal('lab_test')}>Add lab test / result</button>}
-        {can('note') && <button onClick={() => setModal('note')}>Add note</button>}
-        {can('medication') && <button onClick={() => setModal('medication')}>Add medication</button>}
-      </div>
-      <div className="btn-row">
-        <a className="btn secondary" href={`#/patients/${p.id}/receipt`}>
-          Reprint receipt
-        </a>
-        {role !== 'lab' && (
-          <button className="secondary" onClick={() => setModal('reissue')}>
-            Reissue token
-          </button>
+      <div className="action-bar">
+        {(can('vitals') || can('lab_test') || can('note') || can('medication')) && (
+          <div className="action-group" role="group" aria-label="Add records">
+            {can('vitals') && <button onClick={() => setModal('vitals')}>Add vitals</button>}
+            {can('lab_test') && <button onClick={() => setModal('lab_test')}>Add lab test / result</button>}
+            {can('note') && <button onClick={() => setModal('note')}>Add note</button>}
+            {can('medication') && <button onClick={() => setModal('medication')}>Add medication</button>}
+          </div>
         )}
-        {role !== 'lab' && !adm && (
-          <button className="secondary" onClick={() => setModal('admit')}>
-            Admit
-          </button>
-        )}
-        {role !== 'lab' && adm && (
-          <button className="secondary" onClick={() => setModal('transfer')}>
-            Transfer
-          </button>
-        )}
-        {role !== 'lab' && adm && (
+        <div className="action-group" role="group" aria-label="Patient actions">
           <a className="btn secondary" href={`#/patients/${p.id}/receipt`}>
-            Issue NFC
+            Reprint receipt
           </a>
-        )}
-        {['nurse', 'doctor', 'admin'].includes(role) && adm && (
-          <button className="secondary" onClick={() => setModal('discharge')}>
-            Discharge
+          {role !== 'lab' && (
+            <button className="secondary" onClick={() => setModal('reissue')}>
+              Reissue token
+            </button>
+          )}
+          {role !== 'lab' && !adm && (
+            <button className="secondary" onClick={() => setModal('admit')}>
+              Admit
+            </button>
+          )}
+          {role !== 'lab' && adm && (
+            <button className="secondary" onClick={() => setModal('transfer')}>
+              Transfer
+            </button>
+          )}
+          {role !== 'lab' && adm && (
+            <a className="btn secondary" href={`#/patients/${p.id}/receipt`}>
+              Issue NFC
+            </a>
+          )}
+          {['nurse', 'doctor', 'admin'].includes(role) && adm && (
+            <button className="secondary" onClick={() => setModal('discharge')}>
+              Discharge
+            </button>
+          )}
+          <button className="secondary" onClick={() => setModal('link')}>
+            Propose link
           </button>
-        )}
-        <button className="secondary" onClick={() => setModal('link')}>
-          Propose link
-        </button>
-        {['reception', 'admin'].includes(role) && !p.anonymised_at && (
-          <button className="secondary" onClick={() => setModal('edit')}>
-            Edit details
-          </button>
-        )}
-        {!data.current_token && role !== 'lab' && (
-          <button
-            className="secondary"
-            onClick={async () => {
-              await post(`/patients/${p.id}/visits`);
-              go(`/patients/${p.id}/receipt?new=1`);
-            }}
-          >
-            Start new visit
-          </button>
-        )}
+          {['reception', 'admin'].includes(role) && !p.anonymised_at && (
+            <button className="secondary" onClick={() => setModal('edit')}>
+              Edit details
+            </button>
+          )}
+          {!data.current_token && role !== 'lab' && (
+            <button
+              className="secondary"
+              onClick={async () => {
+                await post(`/patients/${p.id}/visits`);
+                go(`/patients/${p.id}/receipt?new=1`);
+              }}
+            >
+              Start new visit
+            </button>
+          )}
+        </div>
       </div>
 
       {adm && clinical && (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Inpatient</h3>
+          <h3 className="card-title">Inpatient</h3>
           <dl className="kv">
             <dt>Ward / bed</dt>
             <dd>
@@ -223,9 +257,9 @@ export default function Profile({ id, user }) {
       )}
 
       {clinical && data.lab_tests.length > 0 && (
-        <>
-          <h2>Lab tests</h2>
-          <div className="table-wrap">
+        <section className="card section-card">
+          <h2 className="card-title">Lab tests</h2>
+          <div className="table-wrap flush">
           <table>
             <thead>
               <tr>
@@ -265,12 +299,12 @@ export default function Profile({ id, user }) {
             </tbody>
           </table>
           </div>
-        </>
+        </section>
       )}
 
       {data.pending_review.length > 0 && (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Entries from a temporary identity awaiting review ({data.pending_review.length})</h3>
+          <h3 className="card-title">Entries from a temporary identity awaiting review ({data.pending_review.length})</h3>
           <p className="small muted">These were recorded while the patient was unidentified. Check each one belongs to this patient before it joins their history.</p>
           {data.pending_review.map((r) => (
             <div key={r.id} className="plain-box small">
@@ -294,51 +328,53 @@ export default function Profile({ id, user }) {
         </div>
       )}
 
-      <h2>Journey</h2>
-      {!clinical && <p className="small muted">Clinical notes and lab results are hidden for your role. Movements, visits and identity checks are shown.</p>}
-      <ul className="timeline">
-        {items.length === 0 && <li className="muted">Nothing yet.</li>}
-        {items.map((it, i) =>
-          it.kind === 'record' ? (
-            <li key={`r${it.r.id}-${i}`} className={it.r.is_correction && it.r.data && it.r.data.correction_reason ? 'correction' : ''}>
-              <div className="when">
-                {fmtDate(it.r.created_at)} · {it.r.created_by_name} ({it.r.role}) at {it.r.station}
-              </div>
-              <div>
-                {it.r.is_correction && (
-                  <span className="badge">
-                    {it.r.type === 'lab_test' && !(it.r.data && it.r.data.correction_reason) ? `status update of lab test #${it.r.amends_record_id}` : `correction of entry #${it.r.amends_record_id}`}
-                  </span>
-                )}{' '}
-                {describeRecord(it.r)}
-                {it.r.data && it.r.data.correction_reason && <span className="muted"> - reason: {it.r.data.correction_reason}</span>}
-              </div>
-              <div className="small">
-                {it.r.recorded_without_scan && <span className="badge red">⚠ no scan - override: {it.r.override_reason}</span>}{' '}
-                {it.r.from_temporary && <span className="badge">from {it.r.from_temporary}</span>}{' '}
-                {it.r.review_required && !it.r.from_temporary && <span className="badge">{it.r.reviewed ? 'reviewed' : 'needs review'}</span>}{' '}
-                {clinical && RECORD_ROLES[it.r.type] && can(it.r.type) && !it.r.from_temporary && it.r.type !== 'lab_test' && (
-                  <button className="link" onClick={() => setModal({ correct: it.r })}>
-                    Correct
-                  </button>
-                )}
-              </div>
-            </li>
-          ) : (
-            <li key={`e${i}`}>
-              <div className="when">
-                {fmtDate(it.at)}
-                {it.e.by ? ` · ${it.e.by} (${it.e.role}) at ${it.e.station}` : ''}
-              </div>
-              <div className="muted">{it.e.text}</div>
-            </li>
-          )
-        )}
-      </ul>
+      <section className="card section-card">
+        <h2 className="card-title">Journey</h2>
+        {!clinical && <p className="small muted">Clinical notes and lab results are hidden for your role. Movements, visits and identity checks are shown.</p>}
+        <ul className="timeline">
+          {items.length === 0 && <li className="muted">Nothing yet.</li>}
+          {items.map((it, i) =>
+            it.kind === 'record' ? (
+              <li key={`r${it.r.id}-${i}`} className={it.r.is_correction && it.r.data && it.r.data.correction_reason ? 'correction' : ''}>
+                <div className="when">
+                  {fmtDate(it.r.created_at)} · {it.r.created_by_name} ({it.r.role}) at {it.r.station}
+                </div>
+                <div>
+                  {it.r.is_correction && (
+                    <span className="badge">
+                      {it.r.type === 'lab_test' && !(it.r.data && it.r.data.correction_reason) ? `status update of lab test #${it.r.amends_record_id}` : `correction of entry #${it.r.amends_record_id}`}
+                    </span>
+                  )}{' '}
+                  {describeRecord(it.r)}
+                  {it.r.data && it.r.data.correction_reason && <span className="muted"> - reason: {it.r.data.correction_reason}</span>}
+                </div>
+                <div className="small">
+                  {it.r.recorded_without_scan && <span className="badge red">⚠ no scan - override: {it.r.override_reason}</span>}{' '}
+                  {it.r.from_temporary && <span className="badge">from {it.r.from_temporary}</span>}{' '}
+                  {it.r.review_required && !it.r.from_temporary && <span className="badge">{it.r.reviewed ? 'reviewed' : 'needs review'}</span>}{' '}
+                  {clinical && RECORD_ROLES[it.r.type] && can(it.r.type) && !it.r.from_temporary && it.r.type !== 'lab_test' && (
+                    <button className="link" onClick={() => setModal({ correct: it.r })}>
+                      Correct
+                    </button>
+                  )}
+                </div>
+              </li>
+            ) : (
+              <li key={`e${i}`}>
+                <div className="when">
+                  {fmtDate(it.at)}
+                  {it.e.by ? ` · ${it.e.by} (${it.e.role}) at ${it.e.station}` : ''}
+                </div>
+                <div className="muted">{it.e.text}</div>
+              </li>
+            )
+          )}
+        </ul>
+      </section>
 
       <div className="pair">
-        <div>
-          <h2>Details</h2>
+        <section className="card section-card">
+          <h2 className="card-title">Details</h2>
           <dl className="kv">
             <dt>Phone</dt>
             <dd>{p.phone || '-'}</dd>
@@ -359,9 +395,9 @@ export default function Profile({ id, user }) {
               </>
             )}
           </dl>
-        </div>
-        <div>
-          <h2>Links to other records</h2>
+        </section>
+        <section className="card section-card">
+          <h2 className="card-title">Links to other records</h2>
           {data.links.length === 0 && <p className="muted">None. Records are never merged; links are separate and reversible.</p>}
           {data.links.map((l) => (
             <div key={l.id} className="plain-box small">
@@ -386,38 +422,40 @@ export default function Profile({ id, user }) {
               )}
             </div>
           ))}
-        </div>
+        </section>
       </div>
 
-      <h2>Where identifying details came from</h2>
-      {data.identity_sources.length === 0 ? (
-        <p className="muted">-</p>
-      ) : (
-        <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Detail</th>
-              <th>Value</th>
-              <th>Source</th>
-              <th>Recorded by</th>
-              <th>When</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.identity_sources.map((s) => (
-              <tr key={s.id}>
-                <td>{cap(s.field)}</td>
-                <td>{s.value}</td>
-                <td>{s.source}</td>
-                <td>{s.recorded_by_name || '-'}</td>
-                <td className="nowrap">{fmtDate(s.created_at)}</td>
+      <section className="card section-card">
+        <h2 className="card-title">Where identifying details came from</h2>
+        {data.identity_sources.length === 0 ? (
+          <p className="muted">No sources recorded.</p>
+        ) : (
+          <div className="table-wrap flush">
+          <table>
+            <thead>
+              <tr>
+                <th>Detail</th>
+                <th>Value</th>
+                <th>Source</th>
+                <th>Recorded by</th>
+                <th>When</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      )}
+            </thead>
+            <tbody>
+              {data.identity_sources.map((s) => (
+                <tr key={s.id}>
+                  <td>{cap(s.field)}</td>
+                  <td>{s.value}</td>
+                  <td>{s.source}</td>
+                  <td>{s.recorded_by_name || '-'}</td>
+                  <td className="nowrap">{fmtDate(s.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
+      </section>
 
       {['vitals', 'lab_test', 'note', 'medication'].includes(modal) && <RecordModal type={modal} patient={p} onClose={() => setModal(null)} onDone={done} />}
       {modal && modal.amendLab && <AmendLabModal lab={modal.amendLab} role={role} onClose={() => setModal(null)} onDone={done} />}
