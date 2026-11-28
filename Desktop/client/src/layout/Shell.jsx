@@ -58,6 +58,7 @@ export default function Shell({ user, health, counts, path, logout, children }) 
   const groups = navForRole(user.role);
   const crumbs = crumbsFor(path);
   const online = !!health;
+  const checking = health === undefined;
   const server = health ? health.server_url : null;
 
   return (
@@ -140,9 +141,9 @@ export default function Shell({ user, health, counts, path, logout, children }) 
               <MapPin size={15} aria-hidden="true" />
               {user.station}
             </span>
-            <span className={`status ${online ? 'ok' : 'down'}`} title={server ? `Server: ${server}` : 'The SafeScan server is not reachable'}>
+            <span className={`status ${online ? 'ok' : checking ? 'checking' : 'down'}`} title={server ? `Server: ${server}` : checking ? 'Checking the server...' : 'The SafeScan server is not reachable'}>
               <span className="dot" aria-hidden="true" />
-              {online ? 'Online' : 'Offline'}
+              {online ? 'Online' : checking ? 'Connecting' : 'Offline'}
             </span>
             <UserMenu user={user} logout={logout} />
           </div>

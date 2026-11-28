@@ -27,7 +27,7 @@ export const go = (to) => {
 export default function App() {
   const [route, setRoute] = useState(parseHash());
   const [session, setSess] = useState(getSession());
-  const [health, setHealth] = useState(null);
+  const [health, setHealth] = useState(undefined); // undefined = checking, null = unreachable
   const [counts, setCounts] = useState(null);
 
   useEffect(() => {
@@ -83,9 +83,7 @@ export default function App() {
   }
   if (!session || path === '/login') {
     return (
-      <AuthLayout path={path}>
-        <Login health={health} onLogin={onLogin} />
-      </AuthLayout>
+      <Login health={health} onLogin={onLogin} />
     );
   }
   const user = session.user;

@@ -112,11 +112,11 @@ export function Modal({ title, onClose, children, wide }) {
   );
 }
 
-export function Field({ label, error, hint, children }) {
+export function Field({ label, error, hint, children, htmlFor }) {
   const autoId = useId();
-  // Associate the label with a single input child (accessibility).
+  // Associate the label with a single input child (accessibility). Wrapped inputs pass htmlFor.
   const single = React.isValidElement(children) && ['input', 'select', 'textarea'].includes(children.type);
-  const id = single ? children.props.id || autoId : undefined;
+  const id = single ? children.props.id || autoId : htmlFor;
   return (
     <div className={`field${error ? ' has-err' : ''}`}>
       {label && <label htmlFor={id}>{label}</label>}
