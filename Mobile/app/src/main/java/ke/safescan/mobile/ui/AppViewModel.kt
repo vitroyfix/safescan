@@ -19,6 +19,8 @@ import ke.safescan.mobile.domain.TimeFormat
 import ke.safescan.mobile.domain.TokenParser
 import ke.safescan.mobile.net.ApiException
 import ke.safescan.mobile.net.ConfirmRequest
+import ke.safescan.mobile.net.FoundServer
+import ke.safescan.mobile.net.ServerDiscovery
 import ke.safescan.mobile.net.LabTest
 import ke.safescan.mobile.net.NetworkException
 import ke.safescan.mobile.net.PatientSummary
@@ -30,6 +32,7 @@ import ke.safescan.mobile.nfc.NfcStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
@@ -37,10 +40,12 @@ import java.time.Instant
 const val AUTO_LOGOUT_MINUTES = 5L
 private const val AUTO_LOGOUT_MS = AUTO_LOGOUT_MINUTES * 60_000
 
-const val MSG_NETWORK = "Cannot reach the server. Check you are on the hospital Wi-Fi and the address in Settings."
+const val MSG_NETWORK = "No connection. Check that you're on the hospital Wi-Fi and try again."
 const val MSG_UNKNOWN_CODE = "This code is not recognised. Ask reception to reprint the receipt."
 
 sealed interface Screen {
+    /** Branded launch screen while the app reconnects to (or finds) the hospital server. */
+    data object Launch : Screen
     data object ServerSetup : Screen
     data object Login : Screen
     data object Scan : Screen
@@ -51,12 +56,16 @@ sealed interface Screen {
     data object AddNote : Screen
     data object AddMedication : Screen
     data object History : Screen
-    data object Settings : Screen
+    /** Hidden screen for IT staff: type the server address by hand. */
+    data object ServerAddress : Screen
 
     /** Screens that show patient data: screenshots and screen recording are blocked. */
     val isSecure get() = this is Patient || this is AddVitals || this is AddLab || this is UpdateLab ||
         this is AddNote || this is AddMedication || this is History
 }
+
+/** Bottom navigation tabs of the main screen. */
+enum class Tab { Home, Scan, Me }
 
 data class Session(val jwt: String, val user: User)
 
@@ -81,6 +90,13 @@ sealed interface ConnState {
     data class Failed(val message: String) : ConnState
 }
 
+/** Whether the configured server is reachable, shown as a status dot. */
+sealed interface ServerStatus {
+    data object Checking : ServerStatus
+    data class Online(val hospital: String?) : ServerStatus
+    data object Offline : ServerStatus
+}
+
 sealed interface Loadable<out T> {
     data object Loading : Loadable<Nothing>
     data class Ready<T>(val value: T) : Loadable<T>
@@ -100,23 +116,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val restoredSession: Session? = restoreSession()
 
     var serverUrl by mutableStateOf(prefs.serverUrl); private set
-    var demoMode by mutableStateOf(prefs.demoMode); private set
+    // Demo mode is not offered in the production app; a leftover setting is cleared in startup().
+    var demoMode by mutableStateOf(false); private set
     var session by mutableStateOf(restoredSession); private set
-    var stack by mutableStateOf(
-        listOf(
-            when {
-                !prefs.demoMode && prefs.serverUrl == null -> Screen.ServerSetup
-                restoredSession != null -> Screen.Scan
-                else -> Screen.Login
+    var stack by mutableStateOf(listOf<Screen>(Screen.Launch)); private set
+
+    /** Status line under the logo on the launch screen. */
+    var launchMessage by mutableStateOf("Starting…"); private set
+
+    /** Today's hospital-wide counts for the Home tab. Null until first loaded. */
+    var dashboard by mutableStateOf<ke.safescan.mobile.net.Dashboard?>(null); private set
+    var dashboardBusy by mutableStateOf(false); private set
+
+    fun loadDashboard() {
+        if (session == null || dashboardBusy) return
+        dashboardBusy = true
+        viewModelScope.launch {
+            try {
+                dashboard = repo.dashboard()
+            } catch (e: Exception) {
+                handleAuth(e) // quiet otherwise: the card just keeps the last numbers
+            } finally {
+                dashboardBusy = false
             }
-        )
-    ); private set
+        }
+    }
+
+    /** Selected bottom-navigation tab on the main screen. */
+    var tab by mutableStateOf(Tab.Home)
+
+    /** First name shown in the "Welcome back" dialog right after logging in. */
+    var welcomeName by mutableStateOf<String?>(null); private set
+    fun dismissWelcome() { welcomeName = null }
+    private var started = false
     val screen: Screen get() = stack.last()
 
     var stations by mutableStateOf(DemoRepo.DEFAULT_STATIONS); private set
     var lastStation by mutableStateOf(prefs.lastStation ?: "Triage"); private set
     var loginNotice by mutableStateOf<Notice?>(null)
     var connState by mutableStateOf<ConnState>(ConnState.Idle); private set
+    var serverStatus by mutableStateOf<ServerStatus>(ServerStatus.Checking); private set
+
+    // Automatic discovery of SafeScan servers on the Wi-Fi
+    var discovering by mutableStateOf(false); private set
+    var discoveryRan by mutableStateOf(false); private set
+    var foundServers by mutableStateOf<List<FoundServer>>(emptyList()); private set
+    private var discoveryJob: Job? = null
 
     // Scan screen
     var scanBusy by mutableStateOf(false); private set
@@ -233,6 +278,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             connState = try {
                 val h = RemoteRepo(url) { null }.health()
                 if (h.stations.isNotEmpty()) stations = h.stations
+                serverStatus = ServerStatus.Online(h.hospital)
                 val warn = if (url.startsWith("http://") && !ServerAddress.isLocal(url))
                     " Warning: this is not a local network address and the connection is not encrypted." else ""
                 ConnState.Ok("Connected to SafeScan at ${url.removeSuffix("/")}.$warn")
@@ -260,11 +306,109 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetConnState() { connState = ConnState.Idle }
 
+    /** Looks for SafeScan servers on the phone's Wi-Fi. Results appear as they answer. */
+    fun discover() {
+        if (discovering) return
+        discoveryJob = viewModelScope.launch { runDiscovery() }
+    }
+
+    private suspend fun runDiscovery(): List<FoundServer> {
+        discovering = true
+        foundServers = emptyList()
+        try {
+            val found = ServerDiscovery.scan(extra = listOfNotNull(serverUrl)) { s ->
+                if (foundServers.none { it.url == s.url }) foundServers = foundServers + s
+            }
+            foundServers = found
+            return found
+        } finally {
+            discovering = false
+            discoveryRan = true
+        }
+    }
+
+    /**
+     * Runs once behind the launch screen, like a normal app start:
+     * reconnect to the saved server; if it moved (new IP from DHCP) or none is saved, find it
+     * on the Wi-Fi automatically. Only when nothing is found does the connect screen appear.
+     */
+    fun startup() {
+        if (started) return
+        started = true
+        prefs.demoMode = false
+        viewModelScope.launch {
+            val splashUntil = System.currentTimeMillis() + 1200
+            var online = false
+            serverUrl?.let { url ->
+                launchMessage = "Connecting to your hospital…"
+                val h = withTimeoutOrNull(5000) { runCatching { RemoteRepo(url) { null }.health() }.getOrNull() }
+                if (h != null) {
+                    online = true
+                    if (h.stations.isNotEmpty()) stations = h.stations
+                    serverStatus = ServerStatus.Online(h.hospital)
+                }
+            }
+            if (!online) {
+                launchMessage = "Looking for your hospital server…"
+                val found = runDiscovery()
+                val pick = found.firstOrNull { it.url == serverUrl } ?: found.firstOrNull()
+                if (pick != null) {
+                    online = true
+                    serverStatus = ServerStatus.Online(pick.hospital)
+                    if (pick.url != serverUrl) { prefs.serverUrl = pick.url; serverUrl = pick.url }
+                } else if (serverUrl != null) {
+                    serverStatus = ServerStatus.Offline
+                }
+            }
+            val wait = splashUntil - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            stack = listOf(
+                when {
+                    serverUrl == null -> Screen.ServerSetup
+                    session != null -> Screen.Scan
+                    else -> Screen.Login
+                }
+            )
+            if (online) loadStations()
+        }
+    }
+
+    /** Picks a discovered server: saves it and moves on to login. */
+    fun useServer(s: FoundServer): Boolean {
+        discoveryJob?.cancel()
+        serverStatus = ServerStatus.Online(s.hospital)
+        return saveServer(s.url)
+    }
+
+    /** After IT staff save an address by hand on the hidden setup screen. */
+    fun connectedManually() {
+        stack = listOf(if (session != null) Screen.Scan else Screen.Login)
+        loadStations()
+    }
+
+    /** "Try again" on the No connection screen: search the Wi-Fi and continue to login. */
+    fun retryConnection() {
+        if (discovering) return
+        viewModelScope.launch {
+            val found = runDiscovery()
+            val pick = found.firstOrNull { it.url == serverUrl } ?: found.firstOrNull() ?: return@launch
+            useServer(pick)
+            if (screen == Screen.ServerSetup) stack = listOf(Screen.Login)
+            loadStations()
+        }
+    }
+
     // ---------- login / logout ----------
 
     fun loadStations() {
         viewModelScope.launch {
-            runCatching { repo.health() }.onSuccess { if (it.stations.isNotEmpty()) stations = it.stations }
+            if (!demoMode) serverStatus = ServerStatus.Checking
+            runCatching { repo.health() }
+                .onSuccess {
+                    if (it.stations.isNotEmpty()) stations = it.stations
+                    serverStatus = ServerStatus.Online(it.hospital)
+                }
+                .onFailure { serverStatus = ServerStatus.Offline }
         }
     }
 
@@ -281,9 +425,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = repo.login(username, password, station)
                 startSession(r.token, r.user)
+                tab = Tab.Home
+                welcomeName = r.user.full_name.split(' ').firstOrNull { it.isNotBlank() && !it.endsWith('.') } ?: r.user.full_name
                 stack = listOf(Screen.Scan)
             } catch (e: Exception) {
                 loginNotice = Notice(describe(e), true)
+                // The server may have a new address (DHCP): look for it quietly for the next try.
+                if (e is NetworkException) launch {
+                    val found = runDiscovery()
+                    (found.firstOrNull { it.url == serverUrl } ?: found.firstOrNull())?.let { useServer(it) }
+                }
             } finally {
                 loginBusy = false
             }
@@ -325,6 +476,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         prefs.clearSession()
         session = null
+        dashboard = null
         patient = null
         history = Loadable.Loading
         patientNotice = null
@@ -335,7 +487,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         debouncer.reset()
         demoRepo.reset()
         remote = null
-        stack = listOf(if (!demoMode && serverUrl == null) Screen.ServerSetup else Screen.Login)
+        stack = listOf(if (serverUrl == null) Screen.ServerSetup else Screen.Login)
         loginNotice = notice
     }
 

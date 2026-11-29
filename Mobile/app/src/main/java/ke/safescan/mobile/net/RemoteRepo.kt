@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 
 private interface SafeScanApi {
     @GET("api/health") suspend fun health(): Health
+    @GET("api/dashboard") suspend fun dashboard(): Dashboard
     @POST("api/auth/login") suspend fun login(@Body body: LoginRequest): LoginResponse
     @GET("api/scan/{token}") suspend fun scan(@Path("token", encoded = true) token: String): ScanResponse
     @POST("api/scan/{token}/confirm") suspend fun confirm(@Path("token", encoded = true) token: String, @Body body: ConfirmRequest): ConfirmResponse
@@ -57,6 +58,8 @@ class RemoteRepo(baseUrl: String, private val jwt: () -> String?) : Repo {
         if (h.service != "safescan") throw ApiException(0, "NOT_SAFESCAN", "That address answered, but it is not a SafeScan server.")
         h
     }
+
+    override suspend fun dashboard() = call { api.dashboard() }
 
     override suspend fun login(username: String, password: String, station: String) =
         call { api.login(LoginRequest(username.trim(), password, station)) }

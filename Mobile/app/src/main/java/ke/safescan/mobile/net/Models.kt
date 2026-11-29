@@ -20,6 +20,18 @@ data class Health(
     val service: String? = null,
     val demo: Boolean = false,
     val stations: List<String> = emptyList(),
+    val hospital: String? = null,
+)
+
+/** Hospital-wide counts for today (GET /api/dashboard). No patient details. */
+@Serializable
+data class Dashboard(
+    val scans_today: Int = 0,
+    val visits_today: Int = 0,
+    val registered_today: Int = 0,
+    val inpatients_admitted: Int = 0,
+    val name_alerts_today: Int = 0,
+    val near_misses_today: Int = 0,
 )
 
 @Serializable

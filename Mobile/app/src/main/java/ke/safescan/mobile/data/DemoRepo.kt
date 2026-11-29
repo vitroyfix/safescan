@@ -118,6 +118,11 @@ class DemoRepo : Repo {
         ?: throw ApiException(404, "TOKEN_UNKNOWN", "Code not recognised.")
     private fun byId(id: Long) = patients.firstOrNull { it.id == id } ?: throw ApiException(404, "NOT_FOUND", "Patient not found")
 
+    override suspend fun dashboard(): ke.safescan.mobile.net.Dashboard {
+        delay(200)
+        return ke.safescan.mobile.net.Dashboard(scans_today = 12, visits_today = 9, registered_today = 4, inpatients_admitted = 3, name_alerts_today = 2, near_misses_today = 1)
+    }
+
     override suspend fun health(): Health {
         delay(200)
         return Health(ok = true, service = "safescan", demo = true, stations = DEFAULT_STATIONS)
