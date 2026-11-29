@@ -1,0 +1,6 @@
+.venv/
+models/
+__pycache__/
+*.pyc
+# Volunteer evaluation photos: NEVER commit (consenting teammates only, local, delete after use)
+volunteers/
