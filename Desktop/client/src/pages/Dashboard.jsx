@@ -1,5 +1,5 @@
 import React from 'react';
-import { UserPlus, UserX, Search, ScanLine, TriangleAlert, Copy, GitMerge, ShieldAlert, Users, CalendarCheck, Activity, BedDouble, ChevronRight, Info } from 'lucide-react';
+import { UserPlus, Search, ScanLine, TriangleAlert, Copy, GitMerge, ShieldAlert, Users, CalendarCheck, Activity, BedDouble, ChevronRight, Info } from 'lucide-react';
 import { get } from '../api.js';
 import { useLoad, ErrorBox, PageHeader } from '../components.jsx';
 
@@ -37,8 +37,7 @@ const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', da
 export default function Dashboard({ user }) {
   const { data, error } = useLoad(() => get('/dashboard'), []);
   const canRegister = ['reception', 'admin'].includes(user.role);
-  const canUnidentified = ['reception', 'nurse', 'doctor', 'admin'].includes(user.role);
-  const canAlerts = canUnidentified;
+  const canAlerts = ['reception', 'nurse', 'doctor', 'admin'].includes(user.role);
   return (
     <div>
       <PageHeader
@@ -81,8 +80,7 @@ export default function Dashboard({ user }) {
       <div className="actions-grid">
         <ActionCard href="#/scan" icon={ScanLine} title="Scan / Verify" text="Scan a receipt or band and confirm identity" />
         <ActionCard href="#/search" icon={Search} title="Search patients" text="By patient number, phone, ID or name" />
-        {canRegister && <ActionCard href="#/register" icon={UserPlus} title="Register patient" text="New patient with match check" />}
-        {canUnidentified && <ActionCard href="#/unidentified" icon={UserX} title="Unidentified patient" text="Temporary identity in seconds" />}
+        {canRegister && <ActionCard href="#/register" icon={UserPlus} title="Register patient" text="Add a new patient and print a receipt" />}
       </div>
     </div>
   );

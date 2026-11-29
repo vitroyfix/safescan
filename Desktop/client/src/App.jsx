@@ -3,7 +3,6 @@ import { getSession, setSession, setUnauthorizedHandler, get } from './api.js';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Register from './pages/Register.jsx';
-import Unidentified from './pages/Unidentified.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Search from './pages/Search.jsx';
 import Profile from './pages/Profile.jsx';
@@ -79,7 +78,6 @@ export default function App() {
   let m;
   if (path === '/') page = <Dashboard {...props} />;
   else if (path === '/register') page = <Register {...props} />;
-  else if (path === '/unidentified') page = <Unidentified {...props} />;
   else if (path === '/search') page = <Search {...props} />;
   else if ((m = path.match(/^\/patients\/(\d+)\/receipt$/))) page = <Receipt {...props} id={m[1]} />;
   else if ((m = path.match(/^\/patients\/(\d+)$/))) page = <Profile {...props} id={m[1]} key={m[1]} />;

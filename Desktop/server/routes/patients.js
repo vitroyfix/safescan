@@ -35,44 +35,6 @@ r.post(
   })
 );
 
-// ---- quick unidentified registration (workflow E)
-r.post(
-  '/patients/unidentified',
-  requireRole('reception', 'nurse', 'doctor', 'admin'),
-  wrap((req, res) => {
-    const db = getDb();
-    const b = req.body || {};
-    const sex = ['male', 'female', 'unknown'].includes(b.sex) ? b.sex : 'unknown';
-    if (!b.estimated_age_range) throw new HttpError(400, 'Estimated age range is required', 'VALIDATION', { fields: { estimated_age_range: 'Required' } });
-    const label = { male: 'Male', female: 'Female', unknown: 'Person' }[sex];
-    const result = db.tx(() => {
-      const n = db.get(`INSERT INTO counters (name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value`, `unknown_${sex}`).value;
-      const tempLabel = `Unknown ${label} ${n}`;
-      const id = svc.insertPatient(
-        db,
-        req.user,
-        { sex, estimated_age_range: svc.cleanStr(b.estimated_age_range, 30), allergy_status: 'not_recorded', identity_notes: svc.cleanStr(b.descriptive_notes || b.identity_notes, 1000), consent_to_store: 1 },
-        {
-          is_temporary_identity: true,
-          temporary_label: tempLabel,
-          found_location: svc.cleanStr(b.found_location, 200),
-          brought_by: svc.cleanStr(b.brought_by, 200),
-          arrival_time: svc.cleanStr(b.arrival_time, 30) || nowIso(),
-          identity_source: b.identity_source || `Observed by ${req.user.full_name} on arrival`,
-        }
-      );
-      for (const [field, value] of [['found_location', b.found_location], ['brought_by', b.brought_by], ['descriptive_notes', b.descriptive_notes || b.identity_notes]]) {
-        if (value) db.run('INSERT INTO identity_sources (patient_id, field, value, source, recorded_by, created_at) VALUES (?,?,?,?,?,?)', id, field, String(value).slice(0, 1000), b.identity_source || `Recorded by ${req.user.full_name} on arrival`, req.user.id, nowIso());
-      }
-      const visit = svc.createVisit(db, req.user, id);
-      audit(req.user, 'create_patient', id, { unidentified: true, label: tempLabel });
-      return { id, visit, tempLabel };
-    });
-    const p = svc.getPatient(db, result.id);
-    res.status(201).json({ patient_id: p.id, patient_number: p.patient_number, temporary_label: result.tempLabel, visit: result.visit });
-  })
-);
-
 // ---- search: exact identifiers first, then fuzzy names. Never auto-selects.
 r.get(
   '/patients',

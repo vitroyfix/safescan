@@ -131,33 +131,11 @@ await page.locator('tr.clickable').first().click();
 await page.getByRole('heading', { name: 'Journey' }).waitFor();
 await shot('profile-inpatient');
 
-step('nurse1 registers an unidentified patient');
+step('nurse1 sees the seeded link she proposed and cannot confirm it herself');
+const unkName = 'Unknown Male 1';
 await login('nurse1', 'Casualty');
-await page.goto(`${BASE}/#/unidentified`);
-await page.getByLabel('Male', { exact: true }).check();
-await page.getByLabel('Estimated age range *').selectOption('30-40');
-await page.getByLabel('Where found').fill('Moi Avenue bus stage');
-await page.getByLabel(/Who brought them/).fill('Police officer No. 4411');
-await page.getByLabel(/Descriptive notes/).fill('Green shirt, scar above right eye');
-await page.getByRole('button', { name: /Register and print/ }).click();
-await page.locator('.receipt').waitFor();
-const unkName = await page.locator('.receipt .pname').textContent();
-if (!/^Unknown Male \d+$/.test(unkName)) throw new Error('temporary label wrong: ' + unkName);
-const unkUrl = await page.getByRole('link', { name: 'Open patient profile' }).getAttribute('href');
-await shot('unidentified-receipt');
-
-step('nurse1 proposes link to Samuel Kariuki Ndungu');
-await page.goto(`${BASE}/${unkUrl}`);
-await page.getByRole('button', { name: 'Propose link' }).click();
-await page.locator('.modal input').first().fill('Samuel Ndungu');
-await page.locator('.modal').getByRole('button', { name: 'Find' }).click();
-await page.locator('.modal .plain-box').first().click();
-await page.getByLabel(/Reason \(who identified/).fill('Daughter identified him by the scar above right eye');
-await page.getByLabel(/Source of the identification/).fill('Daughter, in person at Casualty');
-await page.locator('.modal').getByRole('button', { name: 'Propose link' }).click();
-await page.getByText('Link proposed').waitFor();
 await page.goto(`${BASE}/#/reconcile`);
-await page.getByText('A different staff member must confirm it.').first().waitFor();
+await page.locator('.card', { hasText: unkName }).getByText('A different staff member must confirm it.').waitFor();
 await shot('reconcile-same-user');
 
 step('doctor1 confirms the reconciliation');

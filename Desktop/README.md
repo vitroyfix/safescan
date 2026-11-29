@@ -8,7 +8,7 @@ Every patient gets a code: a QR receipt for outpatients, or an NFC tag for inpat
 
 - **A name is a label, not an identity.** Everything is keyed on a system-issued patient number (e.g. `GN-2026-000123`) and a random scan token.
 - **Flag, never merge.** The matcher only raises alerts. Links between records are separate rows, need a second person to confirm, and can be reversed.
-- **No single proof is required.** Read-back can be answered by the patient or a guardian, or done by band only with a reason. Unidentified patients get a temporary identity.
+- **No single proof is required.** Read-back can be answered by the patient or a guardian, or done by band only with a reason. Existing temporary-identity records (e.g. the seeded *Unknown Male 1*) can only be confirmed by band.
 - **Treatment is never blocked.** Every hard stop has an override that needs a reason and is logged.
 - **No biometrics and no photos.** The QR code and NFC tag hold only a random token.
 
@@ -73,7 +73,7 @@ Demo mode is on by default, so seeded users are not forced to change their passw
 4. Open **Scan / Verify**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
 5. Log in as **lab1**. Scan and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
 6. Scan again as another user. **Last seen by** has changed. Press **Not the right patient**: a near-miss is logged and appears on the dashboard and the near-miss page.
-7. **Quick unidentified registration** creates *Unknown Male 2* with a code straight away. Use **Propose link** to link it to a real record (nurse1). A different person (doctor1) must confirm in **Reconciliation**. Nothing is deleted. Entries made while unidentified wait for review before they join the real patient's history.
+7. Open **Reconciliation**: the seeded *Unknown Male 1* has a link to a real record proposed by nurse1. nurse1 cannot confirm it; a different person (doctor1) must. Nothing is deleted. Entries made while unidentified wait for review before they join the real patient's history.
 8. **Admit** a patient. The receipt page shows the NFC payload with a Copy button. Then mark the tag as issued, **Transfer**, **Reissue token** (the old code returns "cancelled") and **Discharge** (the admission code stops working).
 9. Log in as **admin** and open the **Audit log**: every login, search, view, scan, change, override, near-miss and link is there, with user and station. The **Run consent-deletion job now** button is here too.
 
@@ -153,7 +153,6 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `GET /api/health` | public | Status, LAN addresses, stations, wards |
 | `GET /api/dashboard` | all | Counts for the dashboard |
 | `POST /api/patients` | reception, admin | Register a patient. Saves immediately and returns `{patient_id, patient_number, visit}`. Similar names are flagged afterwards in the name-alert queue. |
-| `POST /api/patients/unidentified` | reception, nurse, doctor, admin | Quick unidentified registration: `{sex, estimated_age_range, found_location, brought_by, arrival_time, descriptive_notes, identity_source}` |
 | `GET /api/patients?q=` | all | Search: exact patient number, phone, ID or receipt code first, then fuzzy name. `name_alert` banner flag. Never auto-selects |
 | `GET /api/patients/:id` | all | Profile, timeline, labs, last seen by, links, alerts (role-filtered) |
 | `PUT /api/patients/:id` | reception, admin (all fields); nurse, doctor (allergies only) | Update. Old values go into the audit log |
@@ -262,7 +261,7 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 - **Scan:** a scan writes to `audit_log` with user and station.
 - **Scan gate:** blocked without a session; allowed with an override and flagged; sessions are per user and patient; "sample_taken" needs a scan within 5 minutes.
 - **Records:** append-only (an amendment never changes the original; the DB rejects UPDATE and DELETE); STALE lab flag.
-- **Links:** same-user link confirmation is rejected; full unidentified → reconcile → review → reverse flow.
+- **Links:** same-user link confirmation is rejected; full temporary record → reconcile → review → reverse flow.
 - **Concurrency:** 40 concurrent registrations give unique patient numbers.
 - **Inpatients:** admit, NFC, transfer, reissue, discharge.
 - **Roles:** reception sees no clinical data, and every role sees allergies; only admin sees the audit log; JWT required.

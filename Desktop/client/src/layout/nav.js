@@ -1,4 +1,4 @@
-import { LayoutDashboard, Search, UserPlus, UserX, ScanLine, TriangleAlert, GitMerge, ShieldAlert, ScrollText } from 'lucide-react';
+import { LayoutDashboard, Search, UserPlus, ScanLine, TriangleAlert, GitMerge, ShieldAlert, ScrollText } from 'lucide-react';
 
 const CLINICAL = ['reception', 'nurse', 'doctor', 'admin'];
 
@@ -13,7 +13,6 @@ export const NAV_GROUPS = [
     items: [
       { to: '/search', label: 'Search', icon: Search, roles: null },
       { to: '/register', label: 'Register patient', icon: UserPlus, roles: ['reception', 'admin'] },
-      { to: '/unidentified', label: 'Unidentified', icon: UserX, roles: CLINICAL },
     ],
   },
   {
