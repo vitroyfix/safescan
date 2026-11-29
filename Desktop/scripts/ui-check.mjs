@@ -105,7 +105,7 @@ await page.locator('.modal').getByRole('button', { name: 'Save update' }).click(
 await page.getByText('Lab test updated').waitFor();
 await shot('lab-amended');
 
-step('scan again shows updated last seen by; "Not the right patient" creates a near-miss');
+step('scan again shows updated last seen by; dashboard shows the day');
 await login('nurse2', 'Waiting Room');
 await page.goto(`${BASE}/#/scan`);
 await page.locator('input.mono').fill(token);
@@ -113,16 +113,15 @@ await page.getByRole('button', { name: 'Scan', exact: true }).click();
 await page.locator('.scan-result').waitFor();
 const lastSeen2 = await page.locator('.scan-result').textContent();
 if (!lastSeen2.includes('Brian Odera')) throw new Error('last seen by should now be lab1 (Brian Odera)');
-await page.getByRole('button', { name: 'Not the right patient' }).click();
-await page.getByText('Near-miss recorded').waitFor();
 await page.goto(`${BASE}/#/`);
-await page.getByText('Near-misses today').waitFor();
-await shot('dashboard-after-near-miss');
+await page.getByText('Identity checks today').waitFor();
+await page.getByRole('heading', { name: 'Visits per day' }).waitFor();
+await shot('dashboard-nurse');
 
-step('search with name alert banner');
+step('live search finds both similar names');
 await page.goto(`${BASE}/#/search?q=mohamed%20hassan`);
-await page.getByText('NAME ALERT').first().waitFor();
-await shot('search-name-alert');
+await page.getByText('Muhammad Aly Hasan').first().waitFor();
+await shot('search-similar-names');
 
 step('profile of stale lab / inpatient');
 await login('doctor1', 'Ward A');
@@ -130,21 +129,6 @@ await page.goto(`${BASE}/#/search?q=peter%20ochieng`);
 await page.locator('tr.clickable').first().click();
 await page.getByRole('heading', { name: 'Journey' }).waitFor();
 await shot('profile-inpatient');
-
-step('nurse1 sees the seeded link she proposed and cannot confirm it herself');
-const unkName = 'Unknown Male 1';
-await login('nurse1', 'Casualty');
-await page.goto(`${BASE}/#/reconcile`);
-await page.locator('.card', { hasText: unkName }).getByText('A different staff member must confirm it.').waitFor();
-await shot('reconcile-same-user');
-
-step('doctor1 confirms the reconciliation');
-await login('doctor1', 'Casualty');
-await page.goto(`${BASE}/#/reconcile`);
-const card = page.locator('.card', { hasText: unkName });
-await card.getByRole('button', { name: /Confirm link/ }).click();
-await page.getByText('Link confirmed').waitFor();
-await shot('reconcile-confirmed');
 
 step('reception admits Faith, NFC, transfer; nurse discharges; reissue voids old');
 await login('reception1', 'Reception');
@@ -188,14 +172,7 @@ await page.locator('.modal textarea').fill('Recovered');
 await page.locator('.modal').getByRole('button', { name: /Discharge/ }).click();
 await page.getByText('Patient discharged').waitFor();
 
-step('alerts queue, near-miss dashboard, audit log');
-await page.goto(`${BASE}/#/alerts`);
-await page.getByRole('button', { name: /Name alerts/ }).click();
-await page.getByText('Mohammed Ali Hassan').first().waitFor();
-await shot('alerts-queue');
-await page.goto(`${BASE}/#/near-misses`);
-await page.getByText('By station').waitFor();
-await shot('near-misses');
+step('audit log');
 await login('admin', 'Admin Office');
 await page.goto(`${BASE}/#/audit`);
 await page.getByRole('button', { name: /Run consent-deletion/ }).click();

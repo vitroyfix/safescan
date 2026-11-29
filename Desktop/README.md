@@ -67,19 +67,18 @@ Demo mode is on by default, so seeded users are not forced to change their passw
 
 ## 3. Demo walk-through (definition of done)
 
-1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. Press **Register patient**: the patient is saved straight away. The similar names (*Mohammed Ali Hassan* and the seeded *Muhammad Aly Hasan*) are flagged afterwards on the patient's profile and in **Name alerts**.
+1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. Press **Register patient**: the patient is saved straight away. The desktop app does not flag similar names; the mobile app still warns about them when a receipt is scanned.
 2. Print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
 3. Log in as **nurse1**. Open the patient and press **Add vitals**. The save is **blocked** ("Scan required"), with the option of an override reason that is logged.
 4. Open **Scan / Verify**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
 5. Log in as **lab1**. Scan and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
-6. Scan again as another user. **Last seen by** has changed. Press **Not the right patient**: a near-miss is logged and appears on the dashboard and the near-miss page.
-7. Open **Reconciliation**: the seeded *Unknown Male 1* has a link to a real record proposed by nurse1. nurse1 cannot confirm it; a different person (doctor1) must. Nothing is deleted. Entries made while unidentified wait for review before they join the real patient's history.
-8. **Admit** a patient. The receipt page shows the NFC payload with a Copy button. Then mark the tag as issued, **Transfer**, **Reissue token** (the old code returns "cancelled") and **Discharge** (the admission code stops working).
-9. Log in as **admin** and open the **Audit log**: every login, search, view, scan, change, override, near-miss and link is there, with user and station. The **Run consent-deletion job now** button is here too.
+6. Scan again as another user. **Last seen by** has changed. Open the **Dashboard**: today's visits, identity checks, records, arrivals by hour, inpatients by ward and (for clinical roles) the lab pipeline.
+7. **Admit** a patient. The receipt page shows the NFC payload with a Copy button. Then mark the tag as issued, **Transfer**, **Reissue token** (the old code returns "cancelled") and **Discharge** (the admission code stops working).
+8. Log in as **admin** and open the **Audit log**: every login, search, view, scan, change and override is there, with user and station. The **Run consent-deletion job now** button is here too.
 
 The seed data also includes: Wanjiru Kamau (child) and Wanjiku Kamau (adult), which are close-but-distinct names and give a name alert; two Peter Otieno Ochieng records (same name, different DOBs); twins Baraka and Neema Mwangi; siblings Amani and Imani Njoroge, who share a guardian phone; Kiprotich Sang (elderly, estimated DOB, allergies not recorded, Ward B); a STALE full blood count stuck in *processing* for 36 h; Unknown Male 1 with a pending reconciliation; a no-consent patient whose retention has expired (anonymised on first start); and an override example.
 
-> Name alerts compare against patients **active today** (visit today, currently admitted, or scanned today). Seed visits are created on the day you run `npm run seed`, so **re-run `npm run seed` on demo day**.
+> Name alerts on mobile scans compare against patients **active today** (visit today, currently admitted, or scanned today). Seed visits are created on the day you run `npm run seed`, so **re-run `npm run seed` on demo day**.
 
 ## 4. How the mobile app connects
 
@@ -151,8 +150,8 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `POST /api/auth/change-password` | all | `{current_password, new_password}` |
 | `GET /api/me` | all | Current user and station |
 | `GET /api/health` | public | Status, LAN addresses, stations, wards |
-| `GET /api/dashboard` | all | Counts for the dashboard |
-| `POST /api/patients` | reception, admin | Register a patient. Saves immediately and returns `{patient_id, patient_number, visit}`. Similar names are flagged afterwards in the name-alert queue. |
+| `GET /api/dashboard` | all | Today's counts with yesterday and 14-day trends, arrivals by hour, identity checks by read-back method, inpatients by ward, recent registrations; `labs` (pipeline, stale, abnormal) for nurse, doctor and lab only, otherwise `null` |
+| `POST /api/patients` | reception, admin | Register a patient. Saves immediately and returns `{patient_id, patient_number, visit}`. |
 | `GET /api/patients?q=` | all | Search: exact patient number, phone, ID or receipt code first, then fuzzy name. `name_alert` banner flag. Never auto-selects |
 | `GET /api/patients/:id` | all | Profile, timeline, labs, last seen by, links, alerts (role-filtered) |
 | `PUT /api/patients/:id` | reception, admin (all fields); nurse, doctor (allergies only) | Update. Old values go into the audit log |
@@ -163,16 +162,10 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `GET /api/scan/:token` | all | **Key mobile endpoint** (see above) |
 | `POST /api/scan/:token/confirm` | all | Read-back, creates the scan session |
 | `POST /api/scan/:token/wrong-patient` | all | Near-miss, closes the session |
-| `POST /api/near-misses` | all | Report another near-miss `{kind, patient_id, detail}` |
 | `POST /api/patients/:id/records` | nurse, doctor, lab | Add vitals, lab_test, note or medication (scan gate) |
 | `POST /api/records/:id/amend` | nurse, doctor, lab | Append a correction (`reason`) or a new lab status (never an in-place update) |
-| `POST /api/records/:id/review` | nurse, doctor | Mark an entry made while unidentified as reviewed |
 | `POST /api/patients/:id/admit` / `transfer` / `discharge` / `issue-nfc` / `reissue-token` | see role notes | Inpatient flow. Reissue needs `reason` and voids the old token |
 | `PUT /api/patients/:id/medication` | nurse, doctor | Current medication for the admission |
-| `POST /api/links/propose` / `confirm` / `reverse` | all staff | Confirm must be by a different user (**403 SAME_USER**); reverse needs a reason |
-| `GET /api/links?status=proposed` | all staff | Reconciliation queue |
-| `GET /api/name-alerts` | reception, nurse, doctor, admin | Queue of pairs; `POST /api/name-alerts/decide` `{patient_a, patient_b, decision: same\|different\|not_sure}` |
-| `GET /api/near-misses?days=30` | all | Counts by kind and station, plus events |
 | `GET /api/audit?user=&patient=&action=` | **admin** | Audit log |
 | `POST /api/admin/consent-job`, `POST /api/admin/backup`, `GET /api/admin/jobs` | admin | Run the consent anonymisation now, back up now, job status |
 
@@ -234,7 +227,7 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 9. **Read-back:** name confirmation is always required. DOB confirmation is required unless the DOB is missing or estimated. Unidentified patients can only be confirmed by band only, with a reason.
 10. **Corrections need a reason;** lab status changes do not. All are appended rows pointing at the original record. Movements (admit/transfer/discharge) are administrative and are not scan-gated.
 11. **Admin is not a clinical role.** Admin sees the registration view of patients plus the audit log and jobs.
-12. **"Same" in the alerts queue** proposes a `same_person` link that a second person must confirm, the same two-person rule as reconciliation. Registering a new patient despite a POSSIBLE DUPLICATE requires a written reason.
+12. **Removed from the desktop app:** the name-alert queue, reconciliation and the near-miss dashboard. Near-misses are still recorded by the scan API (failed read-backs, voided codes, "Not the right patient" on the mobile app) and appear in the audit log.
 13. **Nurses and doctors may record allergies** (a safety item). Other demographic edits are reception or admin only. Every edit records its source.
 14. Patient numbers are `GN-<year>-<6 digits>` from a per-year counter, allocated atomically inside the registration transaction.
 15. Outpatient tokens expire at 23:59:59 **local time of the server PC** (set Windows to East Africa Time).
@@ -244,7 +237,6 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 
 - **Data retention and anonymisation (for the Data Protection Officer).** Clinical records may have legal retention requirements (Health Act and records management rules) that conflict with deleting data when consent is refused. SafeScan anonymises identity but keeps clinical entries. The DPO should confirm the 30-day period, what to keep, and whether consent can legally be optional for record-keeping at all.
 - **Overrides:** who may use them, whether some (e.g. sample_taken) should need a second person, and how override counts are reviewed.
-- **Who may confirm links:** any second staff member (current behaviour), or only senior or specific roles.
 - **Session and token lifetimes:** 10-minute scan session, 5-minute sample window, end-of-day outpatient tokens, 12 h login.
 - **Backups:** encryption, off-site copy and restore testing.
 - **Transport security:** HTTPS/VPN design (section 9) before any real patient data.
@@ -253,7 +245,7 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 
 ## 12. Tests
 
-`npm test` runs 50 tests:
+`npm test` runs 44 tests:
 
 - **Matcher:** Mohammed/Muhammad/Mohamed are the same name; clearly different names are not; Wanjiru/Wanjiku are close-but-distinct; a differing ID overrides a perfect name match; an estimated DOB is not a mismatch; twins and siblings; aliases.
 - **Registration:** saves straight away even when a similar name exists; the old duplicate-check endpoint is gone.
@@ -261,8 +253,8 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 - **Scan:** a scan writes to `audit_log` with user and station.
 - **Scan gate:** blocked without a session; allowed with an override and flagged; sessions are per user and patient; "sample_taken" needs a scan within 5 minutes.
 - **Records:** append-only (an amendment never changes the original; the DB rejects UPDATE and DELETE); STALE lab flag.
-- **Links:** same-user link confirmation is rejected; full temporary record → reconcile → review → reverse flow.
 - **Concurrency:** 40 concurrent registrations give unique patient numbers.
 - **Inpatients:** admit, NFC, transfer, reissue, discharge.
 - **Roles:** reception sees no clinical data, and every role sees allergies; only admin sees the audit log; JWT required.
+- **Dashboard:** today matches the trends, arrivals add up to visits, wards add up to inpatients; lab data only for clinical roles.
 - **Jobs:** consent anonymisation; backup; audit filters; forced password change outside demo mode.

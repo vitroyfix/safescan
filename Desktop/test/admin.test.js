@@ -44,34 +44,6 @@ test('backup writes a SQLite copy', async () => {
   assert.ok(fs.statSync(res.body.file).size > 10000);
 });
 
-test('name-alert queue: seed pairs appear; Same proposes a link, never merges', async () => {
-  const q = await api('reception1', 'Reception').get('/api/name-alerts');
-  assert.equal(q.status, 200);
-  const has = (list, a, b) => list.some((x) => (x.a.id === P[a] && x.b.id === P[b]) || (x.a.id === P[b] && x.b.id === P[a]));
-  assert.ok(has(q.body.name_alerts, 'mohammed', 'muhammad'));
-  assert.ok(has(q.body.name_alerts, 'wanjiru', 'wanjiku'));
-  assert.ok(has(q.body.name_alerts, 'peter1', 'peter2'));
-  assert.ok(has(q.body.family_alerts, 'baraka', 'neema'));
-  assert.ok(has(q.body.family_alerts, 'amani', 'imani'));
-  assert.ok(!has(q.body.possible_duplicates, 'wanjiru', 'wanjiku'));
-  const patientsBefore = db.get('SELECT COUNT(*) AS n FROM patients').n;
-  const d = await api('reception1', 'Reception').post('/api/name-alerts/decide').send({ patient_a: P.peter1, patient_b: P.peter2, decision: 'different', note: 'Different DOB and ID' });
-  assert.equal(d.status, 200);
-  const q2 = await api('reception1', 'Reception').get('/api/name-alerts');
-  assert.ok(!has(q2.body.name_alerts, 'peter1', 'peter2'));
-  const s = await api('reception1', 'Reception').post('/api/name-alerts/decide').send({ patient_a: P.amani, patient_b: P.imani, decision: 'same', note: 'test' });
-  assert.equal(s.status, 200);
-  assert.equal(s.body.link.status, 'proposed');
-  assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, patientsBefore);
-});
-
-test('near-miss dashboard counts by kind and station', async () => {
-  const r = await api('nurse1').get('/api/near-misses?days=30');
-  assert.equal(r.status, 200);
-  assert.ok(r.body.by_kind.some((k) => k.kind === 'failed_readback'));
-  assert.ok(Array.isArray(r.body.by_station));
-});
-
 test('audit log filters by user, patient and action', async () => {
   await api('nurse1', 'Ward B').get(`/api/scan/${tokenFor('kiprotich').token}`);
   const pn = db.get('SELECT patient_number FROM patients WHERE id = ?', P.kiprotich).patient_number;
@@ -99,4 +71,24 @@ test('outside demo mode, seeded users must change password first', async () => {
   } finally {
     config.demoMode = true;
   }
+});
+
+test('dashboard: today numbers, 14-day trends, wards; lab pipeline only for clinical roles', async () => {
+  const nurse = await api('nurse1').get('/api/dashboard');
+  assert.equal(nurse.status, 200);
+  const d = nurse.body;
+  assert.equal(d.days.length, 14);
+  for (const k of ['registered', 'visits', 'checks', 'records']) {
+    assert.equal(d.trend[k].length, 14, k);
+    assert.equal(d.trend[k][13], d.today[k], `today.${k} matches the last trend point`);
+  }
+  assert.equal(d.hourly.length, 24);
+  assert.equal(d.hourly.reduce((s, v) => s + v, 0), d.today.visits, 'arrivals by hour add up to visits today');
+  assert.deepEqual(Object.keys(d.checks_by_mode).sort(), ['band_only', 'guardian', 'patient']);
+  assert.equal(d.wards.reduce((s, w) => s + w.n, 0), d.inpatients, 'ward counts add up to inpatients');
+  assert.ok(d.labs && typeof d.labs.stale === 'number');
+  assert.ok(d.recent.length > 0 && d.recent[0].patient_number);
+  // Reception and admin are not clinical: no lab data.
+  assert.equal((await api('reception1', 'Reception').get('/api/dashboard')).body.labs, null);
+  assert.equal((await api('admin', 'Admin Office').get('/api/dashboard')).body.labs, null);
 });

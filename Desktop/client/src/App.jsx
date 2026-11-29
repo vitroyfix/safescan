@@ -7,9 +7,6 @@ import Receipt from './pages/Receipt.jsx';
 import Search from './pages/Search.jsx';
 import Profile from './pages/Profile.jsx';
 import ScanVerify from './pages/ScanVerify.jsx';
-import Alerts from './pages/Alerts.jsx';
-import Reconcile from './pages/Reconcile.jsx';
-import NearMisses from './pages/NearMisses.jsx';
 import Audit from './pages/Audit.jsx';
 import Shell from './layout/Shell.jsx';
 
@@ -26,7 +23,6 @@ export default function App() {
   const [route, setRoute] = useState(parseHash());
   const [session, setSess] = useState(getSession());
   const [health, setHealth] = useState(undefined); // undefined = checking, null = unreachable
-  const [counts, setCounts] = useState(null);
 
   useEffect(() => {
     const on = () => setRoute(parseHash());
@@ -42,20 +38,6 @@ export default function App() {
     const t = setInterval(loadHealth, 30000);
     return () => clearInterval(t);
   }, [loadHealth]);
-
-  // Sidebar badge counts: refresh on every navigation and every 30 s.
-  const loggedIn = !!session;
-  useEffect(() => {
-    if (!loggedIn) return setCounts(null);
-    let live = true;
-    const load = () => get('/dashboard').then((c) => live && setCounts(c)).catch(() => {});
-    load();
-    const t = setInterval(load, 30000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [loggedIn, route.path]);
 
   const logout = useCallback(() => {
     setSession(null);
@@ -82,14 +64,11 @@ export default function App() {
   else if ((m = path.match(/^\/patients\/(\d+)\/receipt$/))) page = <Receipt {...props} id={m[1]} />;
   else if ((m = path.match(/^\/patients\/(\d+)$/))) page = <Profile {...props} id={m[1]} key={m[1]} />;
   else if (path === '/scan') page = <ScanVerify {...props} />;
-  else if (path === '/alerts') page = <Alerts {...props} />;
-  else if (path === '/reconcile') page = <Reconcile {...props} />;
-  else if (path === '/near-misses') page = <NearMisses {...props} />;
   else if (path === '/audit') page = <Audit {...props} />;
   else page = <NotFound />;
 
   return (
-    <Shell user={user} health={health} counts={counts} logout={logout} path={path}>
+    <Shell user={user} health={health} logout={logout} path={path}>
       {page}
     </Shell>
   );

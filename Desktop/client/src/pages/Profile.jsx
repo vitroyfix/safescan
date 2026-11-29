@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { get, post, put } from '../api.js';
-import { useLoad, ErrorBox, AllergyBanner, fmtDate, fmtDob, fmtAge, ago, cap, Modal, Field, ReasonModal, PersonCard, WhyFlagged, alertLabel, Loading } from '../components.jsx';
+import { useLoad, ErrorBox, AllergyBanner, fmtDate, fmtDob, fmtAge, ago, cap, Modal, Field, ReasonModal, Loading } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const CLINICAL = ['nurse', 'doctor', 'lab'];
@@ -54,8 +54,6 @@ export default function Profile({ id, user }) {
   };
   const can = (type) => RECORD_ROLES[type].includes(role);
   const sessionLeft = data.my_scan_session ? Math.max(0, Math.round((Date.parse(data.my_scan_session.expires_at) - Date.now()) / 60000)) : 0;
-
-  const alerts = [...data.alerts.possible_duplicates, ...data.alerts.name_alerts];
 
   // Journey: records + visits + read-backs, in order.
   const items = [
@@ -130,19 +128,6 @@ export default function Profile({ id, user }) {
         </div>
       )}
 
-      {alerts.map((a) => (
-        <div className="alert" key={a.other.id}>
-          <strong className="tag">⚠ {alertLabel(a.type)}:</strong> similar to <a href={`#/patients/${a.other.id}`}>{a.other.name}</a> ({a.other.patient_number}, DOB {fmtDob(a.other)}
-          {a.other.ward ? `, ${a.other.ward} ${a.other.bed || ''}` : ''}).
-          <WhyFlagged item={a} />
-        </div>
-      ))}
-      {data.alerts.family_alerts.map((a) => (
-        <div className="plain-box small" key={`f${a.other.id}`}>
-          <span className="badge">{alertLabel(a.type, a.family_kind)}</span> with <a href={`#/patients/${a.other.id}`}>{a.other.name}</a> ({a.other.patient_number}). {a.why_flagged}
-        </div>
-      ))}
-
       <div className="pair">
         <div className="card">
           <h3 className="card-title">Last seen by</h3>
@@ -209,9 +194,6 @@ export default function Profile({ id, user }) {
               Discharge
             </button>
           )}
-          <button className="secondary" onClick={() => setModal('link')}>
-            Propose link
-          </button>
           {['reception', 'admin'].includes(role) && !p.anonymised_at && (
             <button className="secondary" onClick={() => setModal('edit')}>
               Edit details
@@ -302,32 +284,6 @@ export default function Profile({ id, user }) {
         </section>
       )}
 
-      {data.pending_review.length > 0 && (
-        <div className="card">
-          <h3 className="card-title">Entries from a temporary identity awaiting review ({data.pending_review.length})</h3>
-          <p className="small muted">These were recorded while the patient was unidentified. Check each one belongs to this patient before it joins their history.</p>
-          {data.pending_review.map((r) => (
-            <div key={r.id} className="plain-box small">
-              <div>
-                {fmtDate(r.created_at)} - from <strong>{r.from_temporary}</strong> - {r.data ? describeRecord(r) : cap(r.type)}
-              </div>
-              {['nurse', 'doctor'].includes(role) && (
-                <button
-                  className="secondary"
-                  style={{ marginTop: 6 }}
-                  onClick={async () => {
-                    await post(`/records/${r.id}/review`, { note: 'Reviewed on profile' });
-                    done('Entry reviewed and added to the history.');
-                  }}
-                >
-                  Reviewed: belongs to this patient
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
       <section className="card section-card">
         <h2 className="card-title">Journey</h2>
         {!clinical && <p className="small muted">Clinical notes and lab results are hidden for your role. Movements, visits and identity checks are shown.</p>}
@@ -372,58 +328,29 @@ export default function Profile({ id, user }) {
         </ul>
       </section>
 
-      <div className="pair">
-        <section className="card section-card">
-          <h2 className="card-title">Details</h2>
-          <dl className="kv">
-            <dt>Phone</dt>
-            <dd>{p.phone || '-'}</dd>
-            <dt>National ID</dt>
-            <dd>{p.national_id_number || '-'}</dd>
-            <dt>Birth certificate</dt>
-            <dd>{p.birth_certificate_number || '-'}</dd>
-            <dt>Guardian</dt>
-            <dd>{p.guardian_name ? `${p.guardian_name} (${p.guardian_phone || '-'})` : '-'}</dd>
-            <dt>Next of kin</dt>
-            <dd>{p.next_of_kin_name ? `${p.next_of_kin_name} (${p.next_of_kin_phone || '-'})` : '-'}</dd>
-            <dt>Registered</dt>
-            <dd>{fmtDate(p.created_at)}</dd>
-            {data.aliases.length > 0 && (
-              <>
-                <dt>Also known as</dt>
-                <dd>{data.aliases.map((a) => `${a.alias_name} (${a.reason})`).join(', ')}</dd>
-              </>
-            )}
-          </dl>
-        </section>
-        <section className="card section-card">
-          <h2 className="card-title">Links to other records</h2>
-          {data.links.length === 0 && <p className="muted">None. Records are never merged; links are separate and reversible.</p>}
-          {data.links.map((l) => (
-            <div key={l.id} className="plain-box small">
-              <span className="badge">{cap(l.link_type)}</span> <span className="badge">{l.status}</span> with{' '}
-              {l.other ? (
-                <a href={`#/patients/${l.other.id}`}>
-                  {l.other.name} ({l.other.patient_number})
-                </a>
-              ) : (
-                '?'
-              )}
-              <div>
-                Proposed by {l.proposed_by_name}
-                {l.confirmed_by_name ? `, confirmed by ${l.confirmed_by_name}` : ''}
-                {l.reversed_by_name ? `, reversed by ${l.reversed_by_name}: ${l.reverse_reason}` : ''}
-              </div>
-              <div className="muted">Reason: {l.reason}</div>
-              {l.status !== 'reversed' && (
-                <button className="link" onClick={() => setModal({ reverse: l })}>
-                  Reverse link
-                </button>
-              )}
-            </div>
-          ))}
-        </section>
-      </div>
+      <section className="card section-card">
+        <h2 className="card-title">Details</h2>
+        <dl className="kv">
+          <dt>Phone</dt>
+          <dd>{p.phone || '-'}</dd>
+          <dt>National ID</dt>
+          <dd>{p.national_id_number || '-'}</dd>
+          <dt>Birth certificate</dt>
+          <dd>{p.birth_certificate_number || '-'}</dd>
+          <dt>Guardian</dt>
+          <dd>{p.guardian_name ? `${p.guardian_name} (${p.guardian_phone || '-'})` : '-'}</dd>
+          <dt>Next of kin</dt>
+          <dd>{p.next_of_kin_name ? `${p.next_of_kin_name} (${p.next_of_kin_phone || '-'})` : '-'}</dd>
+          <dt>Registered</dt>
+          <dd>{fmtDate(p.created_at)}</dd>
+          {data.aliases.length > 0 && (
+            <>
+              <dt>Also known as</dt>
+              <dd>{data.aliases.map((a) => `${a.alias_name} (${a.reason})`).join(', ')}</dd>
+            </>
+          )}
+        </dl>
+      </section>
 
       <section className="card section-card">
         <h2 className="card-title">Where identifying details came from</h2>
@@ -474,19 +401,12 @@ export default function Profile({ id, user }) {
           go(`/patients/${p.id}/receipt`);
         }} />
       )}
-      {modal && modal.reverse && (
-        <ReasonModal title="Reverse link" label="Why is this link wrong?" danger confirmText="Reverse link" onClose={() => setModal(null)} onSubmit={async (reason) => {
-          await post('/links/reverse', { link_id: modal.reverse.id, reason });
-          done('Link reversed. Nothing was deleted.');
-        }} />
-      )}
       {modal === 'meds' && (
         <ReasonModal title="Current medication" label="Current medication (replaces the list shown on scans)" confirmText="Save" onClose={() => setModal(null)} onSubmit={async (current_medication) => {
           await put(`/patients/${p.id}/medication`, { current_medication });
           done('Current medication updated.');
         }} />
       )}
-      {modal === 'link' && <ProposeLinkModal p={p} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'edit' && <EditModal p={p} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'allergy' && <AllergyModal p={p} onClose={() => setModal(null)} onDone={done} />}
     </div>
@@ -753,71 +673,6 @@ function TransferModal({ p, adm, onClose, onDone }) {
           <button type="button" className="secondary" onClick={onClose}>Cancel</button>
         </div>
       </form>
-    </Modal>
-  );
-}
-
-function ProposeLinkModal({ p, onClose, onDone }) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState([]);
-  const [other, setOther] = useState(null);
-  const [type, setType] = useState(p.is_temporary_identity ? 'reconciled_temporary' : 'same_person');
-  const [reason, setReason] = useState('');
-  const [source, setSource] = useState('');
-  const [err, setErr] = useState(null);
-  const search = async (e) => {
-    e.preventDefault();
-    const r = await get(`/patients?q=${encodeURIComponent(q)}`);
-    setResults(r.results.filter((x) => x.id !== p.id));
-  };
-  const submit = async () => {
-    setErr(null);
-    try {
-      await post('/links/propose', { patient_a: p.id, patient_b: other.id, link_type: type, reason, source });
-      onDone('Link proposed. A DIFFERENT staff member must confirm it in the Reconciliation queue.');
-    } catch (x) {
-      setErr(x);
-    }
-  };
-  return (
-    <Modal title={`Propose link for ${p.name}`} onClose={onClose} wide>
-      <p className="small muted">Links never merge records. A second staff member must confirm, and links can be reversed.</p>
-      <form onSubmit={search} className="btn-row">
-        <input style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find the other record: name, number, phone, ID" autoFocus />
-        <button type="submit">Find</button>
-      </form>
-      {!other &&
-        results.map((r) => (
-          <div key={r.id} className="plain-box" style={{ cursor: 'pointer' }} onClick={() => setOther(r)}>
-            <strong>{r.name}</strong> · <span className="mono">{r.patient_number}</span> · DOB {fmtDob(r)} · phone {r.phone_last4 ? `••• ${r.phone_last4}` : '-'}
-          </div>
-        ))}
-      {other && (
-        <>
-          <div className="pair">
-            <PersonCard p={{ ...p, phone_last4: p.phone ? p.phone.slice(-4) : null }} title="This record" />
-            <PersonCard p={other} title="Other record">
-              <button className="link" onClick={() => setOther(null)}>Choose a different record</button>
-            </PersonCard>
-          </div>
-          <Field label="Link type">
-            <select value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="reconciled_temporary">Unidentified patient is this person (reconcile)</option>
-              <option value="same_person">Same person (duplicate records)</option>
-              <option value="twins">Twins</option>
-              <option value="siblings">Siblings</option>
-              <option value="shared_guardian">Shared guardian</option>
-            </select>
-          </Field>
-          <Field label="Reason (who identified them and how) *"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-          <Field label="Source of the identification" hint="Who said it, e.g. 'Wife, Ann Mueni, in person'"><input value={source} onChange={(e) => setSource(e.target.value)} /></Field>
-          <ErrorBox error={err} />
-          <div className="btn-row">
-            <button onClick={submit} disabled={reason.trim().length < 3}>Propose link</button>
-            <button className="secondary" onClick={onClose}>Cancel</button>
-          </div>
-        </>
-      )}
     </Modal>
   );
 }

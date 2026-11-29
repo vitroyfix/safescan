@@ -40,7 +40,6 @@ function createApp() {
   api.use(require('./routes/scan'));
   api.use(require('./routes/records'));
   api.use(require('./routes/inpatients'));
-  api.use(require('./routes/links'));
   api.use(require('./routes/admin'));
 
   app.use('/api', api);

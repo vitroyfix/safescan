@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScanLine, CircleCheck } from 'lucide-react';
 import { get, post } from '../api.js';
-import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, alertLabel, PageHeader } from '../components.jsx';
+import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, PageHeader } from '../components.jsx';
 
 // Desktop scan + read-back (same flow as the mobile app: GET /api/scan/:token).
 export default function ScanVerify({ user }) {
@@ -13,12 +13,10 @@ export default function ScanVerify({ user }) {
   const [dobOk, setDobOk] = useState(false);
   const [reason, setReason] = useState('');
   const [session, setSession] = useState(null);
-  const [result, setResult] = useState(null);
 
   const reset = () => {
     setScan(null);
     setSession(null);
-    setResult(null);
     setErr(null);
     setNameOk(false);
     setDobOk(false);
@@ -43,15 +41,7 @@ export default function ScanVerify({ user }) {
       setSession(r.scan_session);
     } catch (x) {
       setErr(x);
-      if (x.code === 'FAILED_READBACK') setResult('failed');
     }
-  };
-  const wrong = async () => {
-    setErr(null);
-    await post(`/scan/${encodeURIComponent(token.trim())}/wrong-patient`, { detail: reason || 'Not the right patient (desktop scan)' });
-    setResult('wrong');
-    setScan(null);
-    setSession(null);
   };
 
   const p = scan && scan.patient;
@@ -82,21 +72,10 @@ export default function ScanVerify({ user }) {
         </p>
       </form>
 
-      {result === 'wrong' && (
-        <div className="notice">
-          <strong>Near-miss recorded.</strong> The scan was discarded. Find the right patient and scan their own receipt or band.
-        </div>
-      )}
       <ErrorBox error={err} />
 
       {p && (
         <div className="card scan-result">
-          {p.reconciled_to && (
-            <div className="notice">
-              <strong>Now identified as {p.reconciled_to.name}</strong> ({p.reconciled_to.patient_number}). Use their record. Allergies: {p.reconciled_to.allergy_status === 'known' ? p.reconciled_to.allergies : cap(p.reconciled_to.allergy_status)}
-            </div>
-          )}
-
           <div className="scan-identity">
             <div>
               <div className="big-name">{p.name}</div>
@@ -120,17 +99,6 @@ export default function ScanVerify({ user }) {
           </div>
 
           <AllergyBanner p={p} compact />
-          {p.name_alerts.map((a) => (
-            <div className="alert small" key={a.other.id}>
-              <strong className="tag">⚠ {alertLabel(a.type)}:</strong> another patient called <strong>{a.other.name}</strong> ({a.other.patient_number}, DOB {fmtDate(a.other.date_of_birth, false)}
-              {a.other.ward ? `, ${a.other.ward} ${a.other.bed || ''}` : ''}) is here today. {a.what_would_settle_it}
-            </div>
-          ))}
-          {p.family_alerts.map((a) => (
-            <div className="plain-box small" key={`f${a.other.id}`}>
-              <span className="badge">{alertLabel(a.type, a.family_kind)}</span> {a.other.name} ({a.other.patient_number}). Confirm first name and DOB.
-            </div>
-          ))}
 
           <dl className="kv scan-facts">
             <dt>Last seen by</dt>
@@ -215,9 +183,6 @@ export default function ScanVerify({ user }) {
                 <div className="btn-row">
                   <button className="big" onClick={confirm} disabled={mode === 'band_only' && reason.trim().length < 3}>
                     Confirm
-                  </button>
-                  <button className="danger big" onClick={wrong}>
-                    Not the right patient
                   </button>
                 </div>
                 {mode !== 'band_only' && (!nameOk || (!dobOk && !dobOptional)) && <p className="small muted">Pressing Confirm with an unticked box records a failed read-back.</p>}

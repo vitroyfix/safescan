@@ -79,6 +79,33 @@ export function EmptyState({ icon: Icon = Inbox, title, children, action, boxed 
   );
 }
 
+// Catches a crash inside one page so the rest of the app (sidebar, top bar) keeps working.
+export class PageErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    console.error('Page crashed:', error, info && info.componentStack);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="empty-state boxed" role="alert">
+        <h2>This page could not be shown</h2>
+        <p>Something went wrong while displaying it. If SafeScan was just updated, restart the SafeScan server and try again.</p>
+        <p className="mono small muted">{String(this.state.error.message || this.state.error)}</p>
+        <button type="button" onClick={() => this.setState({ error: null })}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+}
+
 export function ErrorBox({ error }) {
   if (!error) return null;
   return (
@@ -150,74 +177,6 @@ export function AllergyBanner({ p, compact }) {
       Allergies: <span>none known</span>
     </div>
   );
-}
-
-// Side-by-side identifying summary used by alert screens.
-export function PersonCard({ p, title, children, highlight = [] }) {
-  if (!p) return null;
-  const hl = (k) => (highlight.includes(k) ? { background: '#fff3c4' } : undefined);
-  return (
-    <div className="card">
-      {title && <div className="muted small">{title}</div>}
-      <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>
-        {p.name} {p.is_temporary_identity && <span className="badge">temporary identity</span>}
-      </div>
-      <dl className="kv" style={{ marginTop: '0.4rem' }}>
-        <dt>Patient no.</dt>
-        <dd className="mono">{p.patient_number}</dd>
-        <dt>Date of birth</dt>
-        <dd style={hl('dob')}>{fmtDob(p)}</dd>
-        <dt>Age</dt>
-        <dd>{fmtAge(p)}</dd>
-        <dt>Sex</dt>
-        <dd>{cap(p.sex)}</dd>
-        <dt>Phone</dt>
-        <dd style={hl('phone')}>{p.phone_last4 ? `••• ${p.phone_last4}` : '-'}</dd>
-        {p.national_id_last4 && (
-          <>
-            <dt>National ID</dt>
-            <dd style={hl('national_id')}>••• {p.national_id_last4}</dd>
-          </>
-        )}
-        {p.guardian_name && (
-          <>
-            <dt>Guardian</dt>
-            <dd>{p.guardian_name}</dd>
-          </>
-        )}
-        <dt>Last visit</dt>
-        <dd>{p.last_visit ? fmtDate(p.last_visit) : '-'}</dd>
-        {p.ward && (
-          <>
-            <dt>Ward / bed</dt>
-            <dd>
-              {p.ward} {p.bed}
-            </dd>
-          </>
-        )}
-      </dl>
-      {children}
-    </div>
-  );
-}
-
-export function WhyFlagged({ item }) {
-  return (
-    <div className="small" style={{ marginTop: '0.5rem' }}>
-      <div>
-        <strong>Why flagged:</strong> {item.why_flagged}
-      </div>
-      <div>
-        <strong>What would settle it:</strong> {item.what_would_settle_it}
-      </div>
-    </div>
-  );
-}
-
-export function alertLabel(type, familyKind) {
-  if (type === 'possible_duplicate') return 'POSSIBLE DUPLICATE';
-  if (type === 'name_alert') return 'NAME ALERT';
-  return familyKind === 'twins' ? 'TWINS' : familyKind === 'siblings' ? 'SIBLINGS' : 'SHARED GUARDIAN';
 }
 
 export function CopyButton({ text, label = 'Copy' }) {

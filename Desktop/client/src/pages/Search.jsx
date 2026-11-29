@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search as SearchIcon } from 'lucide-react';
 import { get } from '../api.js';
-import { ErrorBox, fmtDate, fmtDob, fmtAge, PersonCard, cap, PageHeader, Loading, EmptyState } from '../components.jsx';
+import { ErrorBox, fmtDate, fmtDob, fmtAge, cap, PageHeader, Loading, EmptyState } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const MATCH_LABEL = { patient_number: 'Patient number', phone: 'Phone', id_number: 'ID number', receipt_code: 'Receipt code', name: 'Name (fuzzy)', active_today: 'Active today' };
@@ -55,8 +55,6 @@ export default function Search({ query, user }) {
     run(term);
   };
 
-  const byId = data ? new Map(data.results.map((r) => [r.id, r])) : new Map();
-
   const open = (r) => go(`/patients/${r.id}`);
   const canRegister = user && ['reception', 'admin'].includes(user.role);
 
@@ -80,17 +78,6 @@ export default function Search({ query, user }) {
       {tooShort && <p className="hint search-hint">Keep typing: at least {MIN_CHARS} characters.</p>}
       <ErrorBox error={err} />
       {!data && !err && <Loading />}
-      {data && data.name_alert && (
-        <div className="alert">
-          <strong className="tag">⚠ NAME ALERT:</strong> some of these patients have similar names. Compare patient number, date of birth and phone before opening a record.
-          {data.name_alert_pairs.slice(0, 3).map((pr) => (
-            <div className="pair" key={`${pr.a}-${pr.b}`} style={{ marginTop: '0.6rem', color: 'var(--text)' }}>
-              <PersonCard p={byId.get(pr.a)} />
-              <PersonCard p={byId.get(pr.b)} />
-            </div>
-          ))}
-        </div>
-      )}
       {data && (
         <>
           <div className="results-meta">
