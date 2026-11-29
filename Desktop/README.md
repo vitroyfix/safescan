@@ -10,7 +10,7 @@ Every patient gets a code: a QR receipt for outpatients, or an NFC tag for inpat
 - **Flag, never merge.** The matcher only raises alerts. Links between records are separate rows, need a second person to confirm, and can be reversed.
 - **No single proof is required.** Read-back can be answered by the patient or a guardian, or done by band only with a reason. Existing temporary-identity records (e.g. the seeded *Unknown Male 1*) can only be confirmed by band.
 - **Treatment is never blocked.** Every hard stop has an override that needs a reason and is logged.
-- **No biometrics and no photos.** The QR code and NFC tag hold only a random token.
+- **No biometrics and no photos.** The QR code and NFC tag hold only a random token. (An optional, off-by-default camera check exists: 1:1, advisory, consent-based, templates only; see [docs/CAMERA.md](../docs/CAMERA.md).)
 
 The mobile app (scanning QR and NFC) is a separate project. This repository is the **desktop app plus the backend API** that the mobile app calls.
 
