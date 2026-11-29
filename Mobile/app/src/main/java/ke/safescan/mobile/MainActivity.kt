@@ -60,6 +60,9 @@ class MainActivity : ComponentActivity() {
         // Create the ViewModel here, on the main thread, before any snapshotFlow or composition
         // touches it (creating it inside a read-only snapshot crashed the app on start).
         vm.onAppResumed()
+        // Debug builds only: `adb shell am start -n ke.safescan.mobile/.MainActivity -e server 192.168.1.20:4000`
+        // pins the server when auto-discovery picks the wrong one (several servers on one LAN).
+        if (BuildConfig.DEBUG) intent?.getStringExtra("server")?.let { vm.saveServer(it); vm.retryConnection() }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),

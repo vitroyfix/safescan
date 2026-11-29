@@ -31,15 +31,27 @@ object ServerDiscovery {
     private const val CONNECT_TIMEOUT_MS = 400
     private const val PARALLEL = 48
 
-    /** "192.168.1." for each private IPv4 network the phone is on, with the phone's own address. */
+    /**
+     * "192.168.1." for each private /24 the phone can reach directly, with the phone's own address.
+     * Wider networks (/23, /22, common on hospital Wi-Fi) are split into all of their /24s,
+     * own /24 first, so a server on a neighbouring /24 of the same LAN is still found.
+     */
     fun localNetworks(): List<Pair<String, String>> = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()
             .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-            .flatMap { nif -> nif.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .filter { it.isSiteLocalAddress }
-            .map { a -> val ip = a.hostAddress ?: ""; ip.substringBeforeLast('.') + "." to ip }
-            .filter { it.second.isNotEmpty() }
+            .flatMap { nif -> nif.interfaceAddresses.toList() }
+            .filter { (it.address as? Inet4Address)?.isSiteLocalAddress == true }
+            .flatMap { ia ->
+                val ip = ia.address.hostAddress ?: ""
+                val o = ip.split('.').mapNotNull { it.toIntOrNull() }
+                if (o.size != 4) return@flatMap emptyList()
+                // At most a /22 (4 x /24 = ~1000 hosts) to keep the scan quick.
+                val len = ia.networkPrefixLength.toInt().coerceIn(22, 24)
+                val count = 1 shl (24 - len)
+                val base = o[2] and (0xFF shl (24 - len))
+                val thirds = listOf(o[2]) + (base until base + count).filter { it != o[2] }
+                thirds.map { t -> "${o[0]}.${o[1]}.$t." to ip }
+            }
             .distinctBy { it.first }
     }.getOrDefault(emptyList())
 
