@@ -67,8 +67,8 @@ Demo mode is on by default, so seeded users are not forced to change their passw
 
 ## 3. Demo walk-through (definition of done)
 
-1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. A **NAME ALERT** appears side by side with *Mohammed Ali Hassan* (and the seeded *Muhammad Aly Hasan*). Each card says why it was flagged and what would settle it. You must choose Same or Different for each one before saving.
-2. Save, then print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
+1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. Press **Register patient**: the patient is saved straight away. The similar names (*Mohammed Ali Hassan* and the seeded *Muhammad Aly Hasan*) are flagged afterwards on the patient's profile and in **Name alerts**.
+2. Print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
 3. Log in as **nurse1**. Open the patient and press **Add vitals**. The save is **blocked** ("Scan required"), with the option of an override reason that is logged.
 4. Open **Scan / Verify**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
 5. Log in as **lab1**. Scan and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
@@ -152,9 +152,8 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `GET /api/me` | all | Current user and station |
 | `GET /api/health` | public | Status, LAN addresses, stations, wards |
 | `GET /api/dashboard` | all | Counts for the dashboard |
-| `POST /api/patients` | reception, admin | Register. Returns **409 MATCH_DECISION_REQUIRED** with matches until `match_decision` is given: `{choice: "same_person", existing_patient_id}` (opens the existing record plus a new visit) or `{choice: "new_patient", reviewed_patient_ids: [...], reason}` |
+| `POST /api/patients` | reception, admin | Register a patient. Saves immediately and returns `{patient_id, patient_number, visit}`. Similar names are flagged afterwards in the name-alert queue. |
 | `POST /api/patients/unidentified` | reception, nurse, doctor, admin | Quick unidentified registration: `{sex, estimated_age_range, found_location, brought_by, arrival_time, descriptive_notes, identity_source}` |
-| `POST /api/patients/check-duplicates` | reception, nurse, doctor, admin | `{possible_duplicates, name_alerts, family_alerts}`, each with `why_flagged` and `what_would_settle_it` |
 | `GET /api/patients?q=` | all | Search: exact patient number, phone, ID or receipt code first, then fuzzy name. `name_alert` banner flag. Never auto-selects |
 | `GET /api/patients/:id` | all | Profile, timeline, labs, last seen by, links, alerts (role-filtered) |
 | `PUT /api/patients/:id` | reception, admin (all fields); nurse, doctor (allergies only) | Update. Old values go into the audit log |
@@ -258,7 +257,7 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 `npm test` runs 50 tests:
 
 - **Matcher:** Mohammed/Muhammad/Mohamed are the same name; clearly different names are not; Wanjiru/Wanjiku are close-but-distinct; a differing ID overrides a perfect name match; an estimated DOB is not a mismatch; twins and siblings; aliases.
-- **Duplicate check:** the seed pair gives a NAME ALERT; same name plus same ID gives a POSSIBLE DUPLICATE; registration forces a choice; "same person" creates no new patient.
+- **Registration:** saves straight away even when a similar name exists; the old duplicate-check endpoint is gone.
 - **Tokens:** they contain no patient data; unknown, expired and voided tokens are rejected and logged.
 - **Scan:** a scan writes to `audit_log` with user and station.
 - **Scan gate:** blocked without a session; allowed with an override and flagged; sessions are per user and patient; "sample_taken" needs a scan within 5 minutes.

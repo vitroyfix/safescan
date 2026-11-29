@@ -32,7 +32,7 @@ step('reception1 logs in');
 await login('reception1', 'Reception');
 await shot('dashboard-reception');
 
-step('register Muhammad Aly Hasan -> NAME ALERT for Mohammed Ali Hassan');
+step('reception registers Muhammad Aly Hasan and gets a receipt');
 await page.goto(`${BASE}/#/register`);
 const fill = async (label, v) => page.locator('.field', { hasText: label }).locator('input,select').first().fill(v);
 await fill('First name', 'Muhammad');
@@ -42,15 +42,7 @@ await page.locator('.field', { hasText: 'Sex' }).locator('select').selectOption(
 await fill('Date of birth', '1999-01-20');
 await fill('Phone', '0799111222');
 await page.locator('.field', { hasText: 'Allergy status' }).locator('select').selectOption('none_known');
-await page.getByRole('button', { name: /Check for matches/ }).click();
-await page.getByRole('heading', { name: 'Check before saving' }).waitFor();
-const txt = await page.textContent('main');
-if (!txt.includes('Mohammed Ali Hassan') || !txt.includes('NAME ALERT')) throw new Error('Name alert for Mohammed Ali Hassan not shown');
-await shot('name-alert');
-const saveBtn = page.getByRole('button', { name: 'Save as a NEW patient' });
-if (!(await saveBtn.isDisabled())) throw new Error('Save should be disabled until a choice is made');
-for (const b of await page.getByRole('button', { name: 'Different person' }).all()) await b.click();
-await saveBtn.click();
+await page.getByRole('button', { name: 'Register patient' }).click();
 await page.locator('.receipt').waitFor();
 await shot('receipt');
 const token = (await page.locator('.copybox code').last().textContent()).trim();
