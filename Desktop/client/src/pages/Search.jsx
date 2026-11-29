@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search as SearchIcon } from 'lucide-react';
 import { get } from '../api.js';
 import { ErrorBox, fmtDate, fmtDob, fmtAge, PersonCard, cap, PageHeader, Loading, EmptyState } from '../components.jsx';
@@ -6,32 +6,53 @@ import { go } from '../App.jsx';
 
 const MATCH_LABEL = { patient_number: 'Patient number', phone: 'Phone', id_number: 'ID number', receipt_code: 'Receipt code', name: 'Name (fuzzy)', active_today: 'Active today' };
 
+// Live search: results update shortly after the user stops typing.
+const DEBOUNCE_MS = 350;
+const MIN_CHARS = 2; // one letter would fuzzy-match almost everyone
+
 export default function Search({ query, user }) {
   const [q, setQ] = useState(query.q || '');
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const latest = useRef(0); // id of the newest request; older responses are ignored
+  const timer = useRef(null);
+  const firstRun = useRef(true);
 
-  const run = async (text) => {
+  const term = q.trim();
+  const tooShort = term.length > 0 && term.length < MIN_CHARS;
+
+  const run = useCallback(async (text) => {
+    const id = ++latest.current;
+    // Keep the address in sync so Back / reload return to the same search (does not trigger navigation).
+    window.history.replaceState(null, '', text ? `#/search?q=${encodeURIComponent(text)}` : '#/search');
     setBusy(true);
     setErr(null);
     try {
-      setData(await get(`/patients?q=${encodeURIComponent(text)}`));
+      const res = await get(`/patients?q=${encodeURIComponent(text)}`);
+      if (id === latest.current) setData(res);
     } catch (x) {
-      setErr(x);
+      if (id === latest.current) setErr(x);
     } finally {
-      setBusy(false);
+      if (id === latest.current) setBusy(false);
     }
-  };
-  useEffect(() => {
-    run(query.q || '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    clearTimeout(timer.current);
+    if (tooShort) return undefined;
+    const delay = firstRun.current ? 0 : DEBOUNCE_MS;
+    firstRun.current = false;
+    timer.current = setTimeout(() => run(term), delay);
+    return () => clearTimeout(timer.current);
+  }, [term, tooShort, run]);
+
+  // Enter searches immediately instead of waiting for the debounce.
   const submit = (e) => {
     e.preventDefault();
-    window.history.replaceState(null, '', `#/search?q=${encodeURIComponent(q)}`);
-    run(q);
+    if (tooShort) return;
+    clearTimeout(timer.current);
+    run(term);
   };
 
   const byId = data ? new Map(data.results.map((r) => [r.id, r])) : new Map();
@@ -41,7 +62,7 @@ export default function Search({ query, user }) {
 
   return (
     <div>
-      <PageHeader title="Search patients" description="Find a patient by patient number, phone, national ID, receipt code or name. Nothing is selected automatically." />
+      <PageHeader title="Search patients" description="Results update as you type. Search by patient number, phone, national ID, receipt code or name; nothing is selected automatically." />
       <form onSubmit={submit} className="search-bar" role="search">
         <div className="search-field">
           <SearchIcon size={20} aria-hidden="true" />
@@ -50,14 +71,13 @@ export default function Search({ query, user }) {
             aria-label="Search patients"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Patient number, phone, national ID, receipt code, or part of a name"
+            placeholder="Start typing a patient number, phone, national ID, receipt code or name"
             autoFocus
           />
+          {busy && data && <span className="spinner search-spinner" role="status" aria-label="Searching" />}
         </div>
-        <button type="submit" disabled={busy}>
-          {busy ? 'Searching...' : 'Search'}
-        </button>
       </form>
+      {tooShort && <p className="hint search-hint">Keep typing: at least {MIN_CHARS} characters.</p>}
       <ErrorBox error={err} />
       {!data && !err && <Loading />}
       {data && data.name_alert && (

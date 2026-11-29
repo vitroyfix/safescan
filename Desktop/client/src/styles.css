@@ -326,6 +326,8 @@ tr.clickable:focus-visible td { background: var(--accent-soft); }
 .search-field svg { position: absolute; left: 0.9rem; color: var(--faint); pointer-events: none; }
 .search-field input { padding-left: 2.8rem; min-height: 52px; font-size: 1.05rem; }
 .search-bar button { min-height: 52px; padding: 0 var(--s5); }
+.search-spinner { position: absolute; right: 2.6rem; width: 18px; height: 18px; border-width: 2px; }
+.search-hint { margin: calc(-1 * var(--s1)) 0 var(--s3); }
 input[type='search']::-webkit-search-cancel-button { cursor: pointer; }
 
 /* ---------- Scan / Verify ---------- */
