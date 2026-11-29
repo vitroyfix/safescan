@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
 import { navForRole, isActive, crumbsFor } from './nav.js';
+import { PageErrorBoundary } from '../components.jsx';
 
 const COLLAPSE_KEY = 'safescan.sidebar.collapsed';
 
@@ -104,7 +105,9 @@ export default function Shell({ user, health, path, logout, children }) {
           </div>
         </header>
         <main id="main" className="content" tabIndex={-1} ref={mainRef}>
-          <div className="content-inner">{children}</div>
+          <div className="content-inner">
+            <PageErrorBoundary key={path}>{children}</PageErrorBoundary>
+          </div>
         </main>
       </div>
     </div>

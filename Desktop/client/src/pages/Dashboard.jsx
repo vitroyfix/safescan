@@ -7,6 +7,8 @@ import { ColumnChart, Sparkline, BarList, SplitBar, ChartCard, VIZ, fmtNum } fro
 const dayLabel = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const dayTitle = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`;
+// The server and the screens are updated together; an older server sends a different shape.
+const isCurrentFormat = (d) => !!(d && d.today && d.yesterday && d.trend && Array.isArray(d.days) && Array.isArray(d.hourly) && d.checks_by_mode && Array.isArray(d.wards) && Array.isArray(d.recent));
 const todayText = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function Delta({ now, prev }) {
@@ -68,7 +70,13 @@ export default function Dashboard({ user }) {
       />
       <ErrorBox error={error} />
       {!data && !error && <Loading label="Loading dashboard..." />}
-      {data && <DashboardBody data={data} />}
+      {data && !isCurrentFormat(data) && (
+        <div className="alert" role="alert">
+          <strong className="tag">The SafeScan server needs a restart.</strong> It is still running an older version and sent dashboard data this screen cannot read. Stop
+          the server and start it again, then press Refresh.
+        </div>
+      )}
+      {data && isCurrentFormat(data) && <DashboardBody data={data} />}
     </div>
   );
 }

@@ -79,6 +79,33 @@ export function EmptyState({ icon: Icon = Inbox, title, children, action, boxed 
   );
 }
 
+// Catches a crash inside one page so the rest of the app (sidebar, top bar) keeps working.
+export class PageErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    console.error('Page crashed:', error, info && info.componentStack);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="empty-state boxed" role="alert">
+        <h2>This page could not be shown</h2>
+        <p>Something went wrong while displaying it. If SafeScan was just updated, restart the SafeScan server and try again.</p>
+        <p className="mono small muted">{String(this.state.error.message || this.state.error)}</p>
+        <button type="button" onClick={() => this.setState({ error: null })}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+}
+
 export function ErrorBox({ error }) {
   if (!error) return null;
   return (
