@@ -123,6 +123,9 @@ class DemoRepo : Repo {
         return ke.safescan.mobile.net.Dashboard(scans_today = 12, visits_today = 9, registered_today = 4, inpatients_admitted = 3, name_alerts_today = 2, near_misses_today = 1)
     }
 
+    override suspend fun verifyFace(patientId: Long, token: String) =
+        ke.safescan.mobile.net.FaceVerifyResult("camera_unavailable", message = "Demo mode has no camera. Use the read-back.")
+
     override suspend fun health(): Health {
         delay(200)
         return Health(ok = true, service = "safescan", demo = true, stations = DEFAULT_STATIONS)

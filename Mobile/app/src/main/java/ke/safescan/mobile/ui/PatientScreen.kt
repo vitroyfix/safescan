@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bed
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.History
@@ -87,6 +88,9 @@ fun PatientScreen(vm: AppViewModel) {
 
         NoticeText(vm.patientNotice)
 
+        // ---- optional camera check (only when the hospital turned the module on) ----
+        if (state.faceStatus != "disabled") CameraCheck(vm, state)
+
         // ---- details ----
         SurfaceCard {
             Field("Date of birth", p.date_of_birth?.let { if (p.dob_is_estimated) "$it (estimated)" else it })
@@ -148,6 +152,48 @@ fun PatientScreen(vm: AppViewModel) {
         VSpace(4.dp)
         SecondButton("Not the right patient", vm::wrongPatient, danger = true, icon = Icons.Rounded.Block)
         VSpace(8.dp)
+    }
+}
+
+/** Advisory camera hint. MATCH never replaces the read-back; NO MATCH is a red warning. */
+@Composable
+private fun CameraCheck(vm: AppViewModel, state: PatientState) {
+    SurfaceCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(AccentSoft), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Face, null, tint = Accent, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Camera check", style = MaterialTheme.typography.titleMedium)
+                Hint("Optional hint from the camera at the SafeScan PC")
+            }
+        }
+        if (state.faceStatus == "not_enrolled") {
+            Hint("This patient is not enrolled for camera checks. Use the read-back.")
+            return@SurfaceCard
+        }
+        SecondButton(
+            if (vm.faceBusy) "Looking for a face…" else "Verify with camera",
+            vm::verifyFace, enabled = !vm.faceBusy, icon = Icons.Rounded.Face,
+        )
+        vm.faceResult?.let { r ->
+            val label = when (r.result) {
+                "match" -> "MATCH"
+                "no_match" -> "NO MATCH"
+                "unsure" -> "UNSURE"
+                "liveness_failed" -> "LIVENESS FAILED"
+                "quality_rejected" -> "PICTURE NOT CLEAR"
+                "not_enrolled" -> "NOT ENROLLED"
+                else -> "CAMERA UNAVAILABLE"
+            }
+            val text = label + (r.score?.let { " (score ${"%.2f".format(it)})" } ?: "") + "\n" + (r.message ?: "")
+            when (r.result) {
+                "no_match" -> WarningBox(text)
+                "match" -> InfoBox(text, success = true)
+                else -> InfoBox(text)
+            }
+        }
+        Hint("The camera never confirms identity. The read-back is still required.")
     }
 }
 

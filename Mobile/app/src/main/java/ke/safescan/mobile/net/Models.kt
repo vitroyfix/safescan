@@ -163,6 +163,22 @@ data class ScanResponse(
     val patient: PatientSummary = PatientSummary(),
     val instructions: String? = null,
     val scan_session_minutes: Int = 10,
+    /** Optional camera module: "enrolled" | "not_enrolled" | "disabled". A flag only, never face data. */
+    val face_status: String = "disabled",
+)
+
+@Serializable
+data class FaceVerifyRequest(val token: String)
+
+/** Advisory camera hint. Never confirms identity: the read-back is always still required. */
+@Serializable
+data class FaceVerifyResult(
+    val result: String = "",
+    val score: Double? = null,
+    val liveness: String? = null,
+    val provider: String? = null,
+    val message: String? = null,
+    val readback_still_required: Boolean = true,
 )
 
 @Serializable
