@@ -53,6 +53,7 @@ r.get(
       token: { kind: t.kind, expires_at: t.expires_at },
       patient: summary,
       readback_required: true,
+      face_status: require('../services/face').faceStatus(db, p.id), // a flag only, never face data
       scan_session_minutes: config.scanSessionMinutes,
       instructions: summary.is_temporary_identity
         ? 'Unidentified patient: confirm by band only and give a reason.'

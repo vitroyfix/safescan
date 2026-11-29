@@ -311,6 +311,33 @@ CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action);
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 
+-- Optional camera verification (DEMO, off by default). Templates only, never images.
+CREATE TABLE IF NOT EXISTS face_enrolments (
+  id INTEGER PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES patients(id),
+  template_encrypted BLOB,
+  model_version TEXT NOT NULL,
+  consent_recorded_by INTEGER NOT NULL REFERENCES users(id),
+  consent_given_by TEXT NOT NULL CHECK (consent_given_by IN ('patient','guardian')),
+  consent_given_at TEXT NOT NULL,
+  withdrawn_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_face_active ON face_enrolments(patient_id) WHERE withdrawn_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS face_verifications (
+  id INTEGER PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES patients(id),
+  scan_session_id INTEGER REFERENCES scan_sessions(id),
+  user_id INTEGER REFERENCES users(id),
+  station TEXT,
+  result TEXT NOT NULL CHECK (result IN ('match','no_match','unsure','liveness_failed','quality_rejected','camera_unavailable')),
+  score REAL,
+  liveness TEXT CHECK (liveness IN ('passed','failed','not_available')),
+  provider TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS job_runs (
   id INTEGER PRIMARY KEY,
   job TEXT NOT NULL,
