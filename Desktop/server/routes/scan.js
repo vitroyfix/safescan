@@ -113,16 +113,5 @@ r.post(
   })
 );
 
-// Generic near-miss report (e.g. mobile app "report a problem").
-r.post(
-  '/near-misses',
-  wrap((req, res) => {
-    const b = req.body || {};
-    const kind = ['wrong_patient', 'failed_readback', 'wrong_receipt', 'override_used', 'other'].includes(b.kind) ? b.kind : 'other';
-    nearMiss(req.user, kind, b.patient_id ? Number(b.patient_id) : null, String(b.detail || '').slice(0, 500) || null);
-    res.status(201).json({ ok: true });
-  })
-);
-
 module.exports = r;
 module.exports.resolveToken = resolveToken;

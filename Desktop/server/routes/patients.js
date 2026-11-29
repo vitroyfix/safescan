@@ -7,6 +7,7 @@ const { requireRole } = require('../auth');
 const svc = require('../services/patients');
 const profile = require('../services/profile');
 const matcher = require('../matcher');
+const recs = require('../services/records');
 const { audit, wrap, HttpError, nowIso, startOfToday, normalisePhone, normaliseShortCode, fullName, ageFromDob } = require('../util');
 
 const r = express.Router();
@@ -54,7 +55,7 @@ r.get(
     if (!q) {
       const ids = [...svc.activeTodayIds(db)];
       const rows = ids.length ? db.all(`SELECT * FROM patients WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY id DESC`, ...ids) : [];
-      return res.json({ q, results: rows.map((p) => summarise(p, 'active_today', 1)), name_alert: false, name_alert_pairs: [] });
+      return res.json({ q, results: rows.map((p) => summarise(p, 'active_today', 1)) });
     }
     audit(req.user, 'search', null, { q });
     const exactRows = [];
@@ -85,42 +86,105 @@ r.get(
       fuzzy.sort((a, b) => b.s - a.s);
     }
     const results = [...exactRows, ...fuzzy.slice(0, 30).map(({ p, s }) => summarise(p, 'name', Math.round(s * 100) / 100))];
-
-    // NAME ALERT banner: two or more results whose names could be confused.
-    const pairs = [];
-    const full = new Map(svc.loadMatchablePatients(db).map((p) => [p.id, p]));
-    for (let i = 0; i < results.length; i++) {
-      for (let j = i + 1; j < results.length; j++) {
-        const a = full.get(results[i].id);
-        const b = full.get(results[j].id);
-        if (!a || !b) continue;
-        const c = matcher.compareNames(a, b);
-        if (c.level !== 'different') pairs.push({ a: results[i].id, b: results[j].id, level: c.level });
-      }
-    }
-    res.json({ q, results, name_alert: pairs.length > 0, name_alert_pairs: pairs });
+    res.json({ q, results });
   })
 );
 
-// ---- dashboard counts
+// ---- dashboard: today's numbers, 14-day trends, wards, lab pipeline (clinical roles only)
+const DASH_DAYS = 14;
+const CLINICAL_ROLES = ['nurse', 'doctor', 'lab'];
+
+function dayStarts(n) {
+  // Local-midnight boundaries for the last n days, oldest first.
+  const out = [];
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  for (let i = n - 1; i >= 0; i--) {
+    const x = new Date(d);
+    x.setDate(d.getDate() - i);
+    out.push(x);
+  }
+  return out;
+}
+function bucketByDay(rows, starts) {
+  const counts = starts.map(() => 0);
+  for (const { created_at } of rows) {
+    const t = Date.parse(created_at);
+    for (let i = starts.length - 1; i >= 0; i--) {
+      if (t >= starts[i].getTime()) {
+        counts[i]++;
+        break;
+      }
+    }
+  }
+  return counts;
+}
+
 r.get(
   '/dashboard',
   requireRole(...ALL),
   wrap((req, res) => {
     const db = getDb();
-    const since = startOfToday();
-    const alerts = require('../services/alerts').computeAlertQueue(db, { onlyOpen: true });
+    const starts = dayStarts(DASH_DAYS);
+    const since14 = starts[0].toISOString();
+    const today = startOfToday();
+    const series = (table) => bucketByDay(db.all(`SELECT created_at FROM ${table} WHERE created_at >= ?`, since14), starts);
+
+    const registered = series('patients');
+    const visits = series('visits');
+    const checks = series('scan_sessions');
+    const records = bucketByDay(db.all("SELECT created_at FROM records WHERE created_at >= ? AND type != 'movement'", since14), starts);
+
+    // Arrivals (new visits) per hour today.
+    const hourly = Array.from({ length: 24 }, () => 0);
+    for (const { created_at } of db.all('SELECT created_at FROM visits WHERE created_at >= ?', today)) hourly[new Date(created_at).getHours()]++;
+
+    // Identity checks today by how the patient was confirmed.
+    const modes = { patient: 0, guardian: 0, band_only: 0 };
+    for (const r2 of db.all('SELECT readback_mode, COUNT(*) AS n FROM scan_sessions WHERE created_at >= ? GROUP BY readback_mode', today)) modes[r2.readback_mode] = r2.n;
+
+    // Occupied beds per ward (every configured ward, even when empty).
+    const occ = new Map(db.all('SELECT ward, COUNT(*) AS n FROM admissions WHERE discharged_at IS NULL GROUP BY ward').map((w) => [w.ward, w.n]));
+    const wards = [...new Set([...config.wards, ...occ.keys()])].map((ward) => ({ ward, n: occ.get(ward) || 0 })).sort((x, y) => y.n - x.n || x.ward.localeCompare(y.ward));
+
+    // Lab pipeline: open tests by stage, resulted today, stale (clinical data: clinical roles only).
+    let labs = null;
+    if (CLINICAL_ROLES.includes(req.user.role)) {
+      const tests = recs.labTests(db.all("SELECT * FROM records WHERE type = 'lab_test'").map(recs.parse));
+      labs = { ordered: 0, sample_taken: 0, processing: 0, resulted_today: 0, stale: 0, abnormal_today: 0 };
+      for (const t of tests) {
+        if (t.status === 'resulted') {
+          if (t.status_since >= today) {
+            labs.resulted_today++;
+            if (t.flagged) labs.abnormal_today++;
+          }
+        } else if (labs[t.status] !== undefined) labs[t.status]++;
+        if (t.stale) labs.stale++;
+      }
+    }
+
+    const recent = db
+      .all('SELECT * FROM patients WHERE is_temporary_identity = 0 ORDER BY created_at DESC, id DESC LIMIT 6')
+      .map((p) => ({ id: p.id, name: fullName(p), patient_number: p.patient_number, patient_type: p.patient_type, created_at: p.created_at }));
+
+    const last = DASH_DAYS - 1;
     res.json({
-      registered_today: db.get('SELECT COUNT(*) AS n FROM patients WHERE created_at >= ?', since).n,
-      visits_today: db.get('SELECT COUNT(*) AS n FROM visits WHERE created_at >= ?', since).n,
-      inpatients_admitted: db.get('SELECT COUNT(*) AS n FROM admissions WHERE discharged_at IS NULL').n,
-      name_alerts_today: alerts.name_alerts.length,
-      possible_duplicates: alerts.possible_duplicates.length,
-      near_misses_today: db.get('SELECT COUNT(*) AS n FROM near_misses WHERE created_at >= ?', since).n,
-      scans_today: db.get("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'scan' AND created_at >= ?", since).n,
-      overrides_today: db.get('SELECT COUNT(*) AS n FROM records WHERE recorded_without_scan = 1 AND created_at >= ?', since).n,
-      pending_reconciliations: db.get("SELECT COUNT(*) AS n FROM patient_links WHERE status = 'proposed'").n,
-      unidentified_active: db.get("SELECT COUNT(*) AS n FROM patients WHERE is_temporary_identity = 1 AND status = 'active' AND id NOT IN (SELECT patient_a FROM patient_links WHERE status = 'confirmed' AND link_type = 'reconciled_temporary')").n,
+      days: starts.map((d) => d.toISOString()),
+      today: {
+        registered: registered[last],
+        visits: visits[last],
+        checks: checks[last],
+        records: records[last],
+        overrides: db.get('SELECT COUNT(*) AS n FROM records WHERE recorded_without_scan = 1 AND created_at >= ?', today).n,
+      },
+      yesterday: { registered: registered[last - 1], visits: visits[last - 1], checks: checks[last - 1], records: records[last - 1] },
+      trend: { registered, visits, checks, records },
+      hourly,
+      checks_by_mode: modes,
+      inpatients: db.get('SELECT COUNT(*) AS n FROM admissions WHERE discharged_at IS NULL').n,
+      wards,
+      labs,
+      recent,
     });
   })
 );

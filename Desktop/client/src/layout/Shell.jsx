@@ -20,7 +20,7 @@ const initials = (name) =>
     .map((w) => w[0].toUpperCase())
     .join('');
 
-export default function Shell({ user, health, counts, path, logout, children }) {
+export default function Shell({ user, health, path, logout, children }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const toggle = () =>
     setCollapsed((c) => {
@@ -59,7 +59,6 @@ export default function Shell({ user, health, counts, path, logout, children }) 
               {g.label && <div className="nav-group-label sidebar-text">{g.label}</div>}
               {g.items.map((item) => {
                 const active = isActive(item.to, path);
-                const n = item.badge && counts ? item.badge(counts) : 0;
                 const Icon = item.icon;
                 return (
                   <a
@@ -67,15 +66,10 @@ export default function Shell({ user, health, counts, path, logout, children }) 
                     href={`#${item.to}`}
                     className={`nav-item${active ? ' active' : ''}`}
                     aria-current={active ? 'page' : undefined}
-                    title={collapsed ? (n ? `${item.label} (${n})` : item.label) : undefined}
+                    title={collapsed ? item.label : undefined}
                   >
                     <Icon size={19} aria-hidden="true" className="nav-icon" />
                     <span className="sidebar-text nav-label">{item.label}</span>
-                    {n > 0 && (
-                      <span className="nav-badge" aria-label={`${n} open`}>
-                        {n > 99 ? '99+' : n}
-                      </span>
-                    )}
                   </a>
                 );
               })}

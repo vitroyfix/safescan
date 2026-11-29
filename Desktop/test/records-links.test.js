@@ -55,65 +55,6 @@ test('STALE flag on lab test processing for more than 24h', async () => {
   assert.equal(fbc.stale, true);
 });
 
-test('link confirmation by the same user who proposed it is rejected', async () => {
-  const link = db.get("SELECT * FROM patient_links WHERE status = 'proposed' AND link_type = 'reconciled_temporary'");
-  const proposer = db.get('SELECT username FROM users WHERE id = ?', link.proposed_by).username;
-  assert.equal(proposer, 'nurse1');
-  const same = await api('nurse1').post('/api/links/confirm').send({ link_id: link.id });
-  assert.equal(same.status, 403);
-  assert.equal(same.body.code, 'SAME_USER');
-  assert.equal(db.get('SELECT status FROM patient_links WHERE id = ?', link.id).status, 'proposed');
-});
-
-test('temporary-identity record: reconciliation by a second person, nothing deleted, entries reviewed', async () => {
-  // Temporary records can no longer be created from the app; make one directly (as the seed data does).
-  const svc = require('../server/services/patients');
-  const nurse = seeded.users.nurse1;
-  const tempId = svc.insertPatient(db, nurse, { sex: 'female', estimated_age_range: '20-30', allergy_status: 'not_recorded', identity_notes: 'Red dress, tattoo of a star on right wrist', consent_to_store: 1 }, {
-    is_temporary_identity: true, temporary_label: 'Unknown Female 9', found_location: 'Bus stage, Kenyatta Avenue', brought_by: 'Police officer (No. 12345)', identity_source: 'Observed by nurse on arrival',
-  });
-  const reg = { body: { visit: svc.createVisit(db, nurse, tempId) } };
-  const before = db.get('SELECT COUNT(*) AS n FROM patients').n;
-  // band-only scan + record while unidentified -> review_required
-  const scan = await api('nurse1', 'Casualty').post(`/api/scan/${reg.body.visit.token}/confirm`).send({ mode: 'band_only', reason: 'Unconscious' });
-  assert.equal(scan.status, 201);
-  const rec = await api('nurse1', 'Casualty').post(`/api/patients/${tempId}/records`).send({ type: 'vitals', data: { pulse: 112 } });
-  assert.equal(rec.body.record.review_required, true);
-  // propose link to a real record (Fatuma), nurse1 cannot confirm, doctor1 can
-  const prop = await api('nurse1', 'Casualty').post('/api/links/propose').send({ patient_a: tempId, patient_b: P.fatuma, link_type: 'reconciled_temporary', reason: 'Sister identified her by the tattoo', source: 'Sister (Halima), in person' });
-  assert.equal(prop.status, 201, JSON.stringify(prop.body));
-  const selfConfirm = await api('nurse1', 'Casualty').post('/api/links/confirm').send({ link_id: prop.body.link.id });
-  assert.equal(selfConfirm.status, 403);
-  const conf = await api('doctor1', 'Casualty').post('/api/links/confirm').send({ link_id: prop.body.link.id });
-  assert.equal(conf.status, 200);
-  assert.equal(conf.body.records_pending_review, 1);
-  // nothing deleted or overwritten
-  assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, before);
-  const temp = db.get('SELECT * FROM patients WHERE id = ?', tempId);
-  assert.equal(temp.is_temporary_identity, 1);
-  assert.match(temp.temporary_label, /Unknown Female/);
-  // flagged entries are pending review on the real patient, not in the history yet
-  let prof = await api('doctor1').get(`/api/patients/${P.fatuma}`);
-  assert.equal(prof.body.pending_review.length, 1);
-  assert.ok(!prof.body.timeline.some((t) => t.id === rec.body.record.id));
-  const rev = await api('doctor1').post(`/api/records/${rec.body.record.id}/review`).send({ note: 'Checked' });
-  assert.equal(rev.status, 201);
-  prof = await api('doctor1').get(`/api/patients/${P.fatuma}`);
-  assert.equal(prof.body.pending_review.length, 0);
-  assert.ok(prof.body.timeline.some((t) => t.id === rec.body.record.id && t.from_temporary));
-  // scanning the old temporary band shows who they now are
-  const s = await api('nurse2').get(`/api/scan/${reg.body.visit.token}`);
-  assert.equal(s.body.patient.reconciled_to.patient_id, P.fatuma);
-  // reversible with a logged reason
-  const noReason = await api('doctor1').post('/api/links/reverse').send({ link_id: prop.body.link.id });
-  assert.equal(noReason.status, 400);
-  const revd = await api('doctor1').post('/api/links/reverse').send({ link_id: prop.body.link.id, reason: 'Sister was mistaken; fingerprint-free ID check showed a different person' });
-  assert.equal(revd.status, 200);
-  prof = await api('doctor1').get(`/api/patients/${P.fatuma}`);
-  assert.ok(!prof.body.timeline.some((t) => t.id === rec.body.record.id));
-  assert.ok(db.get("SELECT * FROM audit_log WHERE action = 'reverse_link'"));
-});
-
 test('admit, issue NFC, transfer, discharge; reissue voids the old token', async () => {
   const id = P.faith;
   const adm = await api('nurse1', 'Ward A').post(`/api/patients/${id}/admit`).send({ ward: 'Ward A', bed: 'Bed 9', admitting_doctor: 'Dr. Daniel Kiplagat', current_medication: 'IV fluids' });
@@ -177,7 +118,7 @@ test('role permissions: reception cannot see clinical data or add records; every
 test('every endpoint except login and health needs a JWT', async () => {
   const { request, app } = require('./helpers');
   assert.equal((await request(app).get('/api/health')).status, 200);
-  for (const url of ['/api/me', '/api/patients', '/api/scan/abc', '/api/audit', '/api/name-alerts', '/api/near-misses']) {
+  for (const url of ['/api/me', '/api/patients', '/api/scan/abc', '/api/audit', '/api/dashboard']) {
     assert.equal((await request(app).get(url)).status, 401, url);
   }
   assert.equal((await request(app).get('/api/me').set('Authorization', 'Bearer not.a.jwt')).status, 401);

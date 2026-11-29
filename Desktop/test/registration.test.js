@@ -69,7 +69,7 @@ test('receipt contains QR of the token only, fallback code and required lines', 
   assert.ok(res.body.hospital.includes('Guru Nanak'));
 });
 
-test('search: exact patient number first, fuzzy names with NAME ALERT banner', async () => {
+test('search: exact patient number first, then fuzzy names', async () => {
   const p = db.get("SELECT patient_number FROM patients WHERE first_name = 'Faith'");
   const r1 = await api('reception1', 'Reception').get(`/api/patients?q=${encodeURIComponent(p.patient_number)}`);
   assert.equal(r1.body.results[0].patient_number, p.patient_number);
@@ -77,7 +77,6 @@ test('search: exact patient number first, fuzzy names with NAME ALERT banner', a
   const r2 = await api('reception1', 'Reception').get('/api/patients?q=mohamed%20hassan');
   const names = r2.body.results.map((x) => x.name);
   assert.ok(names.includes('Mohammed Ali Hassan') && names.includes('Muhammad Aly Hasan'), JSON.stringify(names));
-  assert.equal(r2.body.name_alert, true);
   const audit = db.get("SELECT * FROM audit_log WHERE action = 'search' ORDER BY id DESC LIMIT 1");
   assert.ok(audit.detail.includes('mohamed hassan'));
 });
