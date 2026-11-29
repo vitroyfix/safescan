@@ -40,7 +40,7 @@ function api(username, station) {
       }, rej);
     return req;
   };
-  return { get: wrapM('get'), post: wrapM('post'), put: wrapM('put') };
+  return { get: wrapM('get'), post: wrapM('post'), put: wrapM('put'), delete: wrapM('delete') };
 }
 
 function tokenFor(patientKey) {

@@ -28,6 +28,7 @@ function runConsentJob(user = null) {
       // Void any live tokens.
       db.run('UPDATE scan_tokens SET voided_at = ?, void_reason = ? WHERE patient_id = ? AND voided_at IS NULL', now, 'consent expiry: anonymised', p.id);
       audit(user || { id: null, username: 'system', station: 'consent-job' }, 'consent_delete', p.id, { patient_number: p.patient_number, method: 'anonymise' });
+      require('./services/face').purgePatient(db, p.id, user || { id: null, username: 'system', station: 'consent-job' }, 'consent expiry');
     }
     db.run('INSERT INTO job_runs (job, detail, created_at) VALUES (?,?,?)', 'consent', JSON.stringify({ anonymised: due.length, by: user ? user.username : 'system' }), now);
   });

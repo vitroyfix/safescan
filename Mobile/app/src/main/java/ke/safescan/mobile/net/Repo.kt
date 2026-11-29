@@ -13,6 +13,7 @@ interface Repo {
     suspend fun profile(patientId: Long): Profile
     suspend fun addRecord(patientId: Long, type: String, data: JsonObject): AddRecordResponse
     suspend fun amend(recordId: Long, data: JsonObject)
+    suspend fun verifyFace(patientId: Long, token: String): FaceVerifyResult
 }
 
 /** A reply from the server with an error status. [code] is the backend's error code, e.g. TOKEN_UNKNOWN. */

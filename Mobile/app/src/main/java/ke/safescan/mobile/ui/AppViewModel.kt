@@ -76,6 +76,7 @@ data class PatientState(
     val admittingDoctor: String? = null,
     val confirmedAt: String? = null,
     val confirmExpiresAt: String? = null,
+    val faceStatus: String = "disabled",
 ) {
     val isConfirmed get() = confirmedAt != null &&
         (TimeFormat.parse(confirmExpiresAt)?.isAfter(Instant.now()) ?: true)
@@ -178,6 +179,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var patientNotice by mutableStateOf<Notice?>(null)
     var confirmBusy by mutableStateOf(false); private set
     var confirmError by mutableStateOf<String?>(null); private set
+
+    // Optional camera check (uses the camera at the SafeScan PC; advisory only)
+    var faceBusy by mutableStateOf(false); private set
+    var faceResult by mutableStateOf<ke.safescan.mobile.net.FaceVerifyResult?>(null); private set
+
+    fun verifyFace() {
+        val p = patient ?: return
+        if (faceBusy) return
+        faceBusy = true
+        faceResult = null
+        viewModelScope.launch {
+            faceResult = try {
+                repo.verifyFace(p.summary.patient_id, p.token)
+            } catch (e: Exception) {
+                if (handleAuth(e)) null
+                else ke.safescan.mobile.net.FaceVerifyResult("camera_unavailable", message = describe(e) + " Use the read-back.")
+            } finally {
+                faceBusy = false
+            }
+        }
+    }
 
     // Add-record forms
     var formBusy by mutableStateOf(false); private set
@@ -540,7 +562,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 val r = repo.scan(token)
-                patient = PatientState(token, r.patient)
+                patient = PatientState(token, r.patient, faceStatus = r.face_status)
+                faceResult = null
                 patientNotice = null
                 confirmError = null
                 stack = listOf(Screen.Scan, Screen.Patient)

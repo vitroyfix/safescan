@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 private interface SafeScanApi {
     @GET("api/health") suspend fun health(): Health
     @GET("api/dashboard") suspend fun dashboard(): Dashboard
+    @POST("api/patients/{id}/face/verify") suspend fun verifyFace(@Path("id") id: Long, @Body body: FaceVerifyRequest): FaceVerifyResult
     @POST("api/auth/login") suspend fun login(@Body body: LoginRequest): LoginResponse
     @GET("api/scan/{token}") suspend fun scan(@Path("token", encoded = true) token: String): ScanResponse
     @POST("api/scan/{token}/confirm") suspend fun confirm(@Path("token", encoded = true) token: String, @Body body: ConfirmRequest): ConfirmResponse
@@ -60,6 +61,7 @@ class RemoteRepo(baseUrl: String, private val jwt: () -> String?) : Repo {
     }
 
     override suspend fun dashboard() = call { api.dashboard() }
+    override suspend fun verifyFace(patientId: Long, token: String) = call { api.verifyFace(patientId, FaceVerifyRequest(token)) }
 
     override suspend fun login(username: String, password: String, station: String) =
         call { api.login(LoginRequest(username.trim(), password, station)) }

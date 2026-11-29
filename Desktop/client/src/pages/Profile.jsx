@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { get, post, put } from '../api.js';
 import { useLoad, ErrorBox, AllergyBanner, fmtDate, fmtDob, fmtAge, ago, cap, Modal, Field, ReasonModal, Loading } from '../components.jsx';
 import { go } from '../App.jsx';
+import { CameraPanel } from '../Camera.jsx';
 import CareSummary from '../CareSummary.jsx';
 
 const CLINICAL = ['nurse', 'doctor', 'lab', 'pharmacist'];
@@ -162,6 +163,8 @@ export default function Profile({ id, user }) {
           )}
         </div>
       </div>
+
+      <CameraPanel patient={p} role={role} />
 
       <div className="action-bar">
         {(can('vitals') || can('lab_test') || can('note') || can('medication')) && (

@@ -1,0 +1,5 @@
+# Camera sidecar (Python 3.10 - 3.14). Install: pip install -r requirements.txt
+numpy>=1.26
+opencv-python-headless>=4.8
+# RealSense cameras (optional; prebuilt wheels on Windows/Linux x64):
+pyrealsense2>=2.55
