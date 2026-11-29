@@ -137,7 +137,7 @@ r.post(
 
 r.put(
   '/patients/:id/medication',
-  requireRole('nurse', 'doctor'),
+  requireRole('nurse', 'doctor', 'pharmacist'),
   wrap((req, res) => {
     const db = getDb();
     const p = svc.getPatient(db, req.params.id);

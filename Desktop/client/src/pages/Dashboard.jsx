@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScanLine, UserPlus, Users, CalendarCheck, ShieldCheck, ClipboardList, BedDouble, FlaskConical, TriangleAlert, ChevronRight, CircleAlert, RefreshCw } from 'lucide-react';
+import { UserPlus, Users, CalendarCheck, ShieldCheck, ClipboardList, BedDouble, FlaskConical, TriangleAlert, ChevronRight, CircleAlert, RefreshCw } from 'lucide-react';
 import { get } from '../api.js';
 import { useLoad, ErrorBox, PageHeader, Loading, EmptyState, fmtDate, cap } from '../components.jsx';
 import { ColumnChart, Sparkline, BarList, SplitBar, ChartCard, VIZ, fmtNum } from '../charts.jsx';
@@ -52,7 +52,7 @@ export default function Dashboard({ user }) {
         </a>
       )}
       <a className="btn" href="#/scan">
-        <ScanLine size={16} aria-hidden="true" /> Scan / Verify
+        <ShieldCheck size={16} aria-hidden="true" /> Verify patient
       </a>
     </>
   );

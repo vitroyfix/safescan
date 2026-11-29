@@ -1,4 +1,4 @@
-import { LayoutDashboard, Search, UserPlus, ScanLine, ScrollText } from 'lucide-react';
+import { LayoutDashboard, Search, UserPlus, ShieldCheck, ScrollText } from 'lucide-react';
 
 // Sidebar navigation. `roles: null` = everyone.
 export const NAV_GROUPS = [
@@ -14,8 +14,8 @@ export const NAV_GROUPS = [
     ],
   },
   {
-    label: 'Scanning',
-    items: [{ to: '/scan', label: 'Scan / Verify', icon: ScanLine, roles: null }],
+    label: 'Identity',
+    items: [{ to: '/scan', label: 'Verify', icon: ShieldCheck, roles: null }],
   },
   {
     label: 'Administration',

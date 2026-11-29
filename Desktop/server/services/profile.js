@@ -6,6 +6,7 @@ const { ageFromDob, fullName, nowIso } = require('../util');
 const svc = require('./patients');
 const recs = require('./records');
 const matcher = require('../matcher');
+const { buildCareSummary, ruleSummary } = require('./summary');
 
 function lastSeenBy(db, patientId) {
   const r = db.get(
@@ -177,9 +178,16 @@ function buildProfile(db, user, id) {
     links,
     pending_review: clinical ? pendingReview : pendingReview.map((r) => ({ id: r.id, type: r.type, created_at: r.created_at, from_temporary: r.from_temporary })),
     alerts: alertsFor(db, p),
+    care_summary: careSummaryWithText(db, user, p),
     my_scan_session: session ? { id: session.id, expires_at: session.expires_at, created_at: session.created_at, readback_mode: session.readback_mode } : null,
     generated_at: nowIso(),
   };
+}
+
+// Care summary plus the rule-based text (the AI text is fetched separately, it can be slow).
+function careSummaryWithText(db, user, p) {
+  const cs = buildCareSummary(db, user, p);
+  return { ...cs, summary_text: ruleSummary(cs, p) };
 }
 
 // What the mobile app sees after a scan.
@@ -221,6 +229,7 @@ function scanSummary(db, user, p) {
     latest_vitals: clinical && vit ? { ...vit.data, at: vit.created_at, by: vit.created_by_name } : clinical ? null : undefined,
     lab_tests: clinical ? recs.labTests(records).map((l) => ({ id: l.id, test_name: l.test_name, status: l.status, stale: l.stale, flagged: l.flagged, result: l.result, status_since: l.status_since })) : undefined,
     clinical_visible: clinical,
+    care_summary: careSummaryWithText(db, user, p),
     name_alert: alerts.name_alerts.length + alerts.possible_duplicates.length > 0,
     name_alerts: [...alerts.possible_duplicates, ...alerts.name_alerts],
     family_alerts: alerts.family_alerts,
@@ -232,4 +241,4 @@ function scanSummary(db, user, p) {
   };
 }
 
-module.exports = { buildProfile, scanSummary, lastSeenBy, alertsFor, allergyBlock, currentTokenInfo };
+module.exports = { careSummaryWithText, buildProfile, scanSummary, lastSeenBy, alertsFor, allergyBlock, currentTokenInfo };

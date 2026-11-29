@@ -29,6 +29,8 @@ function createApp() {
       addresses: addrs,
       stations: config.stations,
       wards: config.wards,
+      // Whether the AI handover summary is switched on (never reveals the key).
+      ai_summary: (({ enabled, model }) => ({ enabled, model }))(require('./services/ai').status()),
       time: new Date().toISOString(),
     });
   });

@@ -59,7 +59,10 @@ Password for all: **`demo1234`**. Choose the station at login: it is per session
 | `nurse2` | nurse | Hellen Mutiso (a second nurse, for two-person checks) |
 | `doctor1` | doctor | Dr. Daniel Kiplagat |
 | `lab1` | lab | Brian Odera |
+| `pharmacist1` | pharmacist | Grace Wairimu |
 | `admin` | admin | System Administrator |
+
+On an existing demo database, missing demo logins (such as `pharmacist1`) are added automatically at start-up; existing users are never changed.
 
 Demo mode is on by default, so seeded users are not forced to change their password. Set `SAFESCAN_DEMO=0` to require a password change at first login. In that mode, every API call except the change-password call is refused until the password is changed.
 
@@ -70,8 +73,9 @@ Demo mode is on by default, so seeded users are not forced to change their passw
 1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. Press **Register patient**: the patient is saved straight away. The desktop app does not flag similar names; the mobile app still warns about them when a receipt is scanned.
 2. Print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
 3. Log in as **nurse1**. Open the patient and press **Add vitals**. The save is **blocked** ("Scan required"), with the option of an override reason that is logged.
-4. Open **Scan / Verify**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
-5. Log in as **lab1**. Scan and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
+4. Open **Verify** (a PC has no camera, so you type or paste instead of scanning): type the short code printed on the receipt (e.g. `K7QM-3XHP`) or paste the token, and press **Verify**. A USB barcode reader also works, because it types into the box. You see the patient details, the **stage of care** and the **handover summary**, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
+5. Log in as **lab1**. Verify and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
+5a. **Care summary and pharmacy.** As **doctor1**, verify a patient and add a medication (step *Prescribed*) and a note of type *Diagnosis*. The profile's **Care summary** now shows "Waiting at the pharmacy". Log in as **pharmacist1** (station Pharmacy), verify the same patient and add the medication: it is recorded as *Dispensed* and the stage moves to "Seen: care for this visit complete". Scan the same receipt on the phone: the phone shows the same stage, who has seen the patient, the medication journey and the handover summary. Press **Refresh** on the phone after any desktop change.
 6. Scan again as another user. **Last seen by** has changed. Open the **Dashboard**: today's visits, identity checks, records, arrivals by hour, inpatients by ward and (for clinical roles) the lab pipeline.
 7. **Admit** a patient. The receipt page shows the NFC payload with a Copy button. Then mark the tag as issued, **Transfer**, **Reissue token** (the old code returns "cancelled") and **Discharge** (the admission code stops working).
 8. Log in as **admin** and open the **Audit log**: every login, search, view, scan, change and override is there, with user and station. The **Run consent-deletion job now** button is here too.
@@ -149,12 +153,14 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `POST /api/auth/login` | all | `{username, password, station}`; rate-limited (20 per 15 min per IP) |
 | `POST /api/auth/change-password` | all | `{current_password, new_password}` |
 | `GET /api/me` | all | Current user and station |
-| `GET /api/health` | public | Status, LAN addresses, stations, wards |
+| `GET /api/health` | public | Status, LAN addresses, stations, wards, `ai_summary: {enabled, model}` (never the key) |
 | `GET /api/dashboard` | all | Today's counts with yesterday and 14-day trends, arrivals by hour, identity checks by read-back method, inpatients by ward, recent registrations; `labs` (pipeline, stale, abnormal) for nurse, doctor and lab only, otherwise `null` |
 | `POST /api/patients` | reception, admin | Register a patient. Saves immediately and returns `{patient_id, patient_number, visit}`. |
 | `GET /api/patients?q=` | all | Search: exact patient number, phone, ID or receipt code first, then fuzzy name. `name_alert` banner flag. Never auto-selects |
-| `GET /api/patients/:id` | all | Profile, timeline, labs, last seen by, links, alerts (role-filtered) |
-| `PUT /api/patients/:id` | reception, admin (all fields); nurse, doctor (allergies only) | Update. Old values go into the audit log |
+| `GET /api/patients/:id` | all | Profile, timeline, labs, last seen by, links, alerts, `care_summary` (role-filtered) |
+| `GET /api/patients/:id/care-summary` | all | Stage of care, clinicians seen, visits; for clinical roles also the medication journey, diagnoses, labs and vitals. `summary_text` is the automatic summary |
+| `GET /api/patients/:id/ai-summary?refresh=1` | all | Handover summary: written by Claude when an API key is configured (clinical roles only), otherwise by rules. `{text, source: ai\|rules, model, cached, notice}`. Audited as `ai_summary` |
+| `PUT /api/patients/:id` | reception, admin, doctor, nurse, pharmacist (not lab) | Update details. Old values go into the audit log. Clinical staff are only validated on the fields they change |
 | `POST /api/patients/:id/aliases` | reception, admin | Married name or spelling alias |
 | `POST /api/patients/:id/visits` | reception, nurse, doctor, admin | New visit with a new day token |
 | `GET /api/patients/:id/receipt` | all | Receipt data including the QR PNG data URL and, for inpatients, the NFC payload |
@@ -162,14 +168,14 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `GET /api/scan/:token` | all | **Key mobile endpoint** (see above) |
 | `POST /api/scan/:token/confirm` | all | Read-back, creates the scan session |
 | `POST /api/scan/:token/wrong-patient` | all | Near-miss, closes the session |
-| `POST /api/patients/:id/records` | nurse, doctor, lab | Add vitals, lab_test, note or medication (scan gate) |
-| `POST /api/records/:id/amend` | nurse, doctor, lab | Append a correction (`reason`) or a new lab status (never an in-place update) |
+| `POST /api/patients/:id/records` | nurse, doctor, lab, pharmacist | Add vitals, lab_test, note (`category`: general, diagnosis, plan, referral) or medication (`action`: prescribed, dispensed, administered). Scan gate applies |
+| `POST /api/records/:id/amend` | nurse, doctor, lab, pharmacist | Append a correction (`reason`) or a new lab status (never an in-place update) |
 | `POST /api/patients/:id/admit` / `transfer` / `discharge` / `issue-nfc` / `reissue-token` | see role notes | Inpatient flow. Reissue needs `reason` and voids the old token |
-| `PUT /api/patients/:id/medication` | nurse, doctor | Current medication for the admission |
+| `PUT /api/patients/:id/medication` | nurse, doctor, pharmacist | Current medication for the admission |
 | `GET /api/audit?user=&patient=&action=` | **admin** | Audit log |
 | `POST /api/admin/consent-job`, `POST /api/admin/backup`, `GET /api/admin/jobs` | admin | Run the consent anonymisation now, back up now, job status |
 
-**Role rules.** Reception and admin see registration details, movements, visits and identity checks, but **not** clinical notes, vitals or lab results. Nurses, doctors and lab see clinical data. Only admin sees the audit log. **Allergies are returned to every role.** Lab may add lab tests and notes. Only lab and doctors can enter a *resulted* lab result.
+**Role rules.** Reception and admin see registration details, movements, visits and identity checks, but **not** clinical notes, vitals or lab results. Nurses, doctors, lab and pharmacists see clinical data. Only admin sees the audit log. **Allergies are returned to every role.** Lab may add lab tests and notes. Only lab and doctors can enter a *resulted* lab result. **Medication journey:** only doctors record *prescribed*; pharmacists (and doctors) record *dispensed*; nurses (and doctors) record *administered* (given). Pharmacists may add medication and notes, and update patient details and allergies.
 
 ## 7. Project structure
 
@@ -213,6 +219,27 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
   - **HTTPS** with a certificate the phones trust. Use a hospital internal CA, or a reverse proxy such as Caddy or nginx in front of port 4000 with a certificate for the PC's DNS name. Then close port 4000 to the network and open 443 only.
   - A **VPN or isolated clinical Wi-Fi** (WPA2/3-Enterprise, client isolation off only for this server, no guest access), ideally combined with HTTPS.
   - Device management for the phones (screen lock, remote wipe) and shorter JWT expiry on shared devices.
+
+## 9a. Care summary and AI handover summary
+
+When a receipt or band is scanned (phone) or verified (desktop), staff see a quick summary built from the record:
+
+- **Stage of care.** Outpatients go Registered → Triage → Doctor → Lab → Pharmacy → Done; inpatients show Admitted (ward, bed) → Discharged. The stage is worked out from the record (vitals taken, doctor seen, lab tests still pending, prescriptions not yet dispensed), so the phone and the desktop always agree.
+- **Who has seen the patient** (doctors first), **diagnoses** (notes of type *Diagnosis*), and the **medication journey** (prescribed → dispensed → given, with who and when). Clinical parts are shown only to nurses, doctors, lab and pharmacists.
+- **Handover summary**: 3 to 5 plain sentences. An **automatic summary** written by rules is always available, with no internet and no setup.
+
+**Turning on the AI summary (optional).** If the server has an Anthropic API key, the handover summary is written by Claude (model `claude-opus-5-5`, low effort for speed), for clinical roles only. To switch it on, either:
+
+```powershell
+$env:ANTHROPIC_API_KEY = "sk-ant-..."   # then start SafeScan from the same window
+npm start
+```
+
+or put the key in a file named `anthropic-api-key.txt` in the data folder (`Desktop\data\`, or `%APPDATA%\SafeScan\data\` for the installed app). `SAFESCAN_AI=0` turns AI off even when a key exists. `GET /api/health` shows whether it is on (never the key). If the key is missing or rejected, the internet is down, the request times out (20 s) or the model declines, SafeScan quietly shows the automatic summary instead. Summaries are cached until the record changes; **Regenerate** forces a new one.
+
+**What is sent to the AI service.** Only de-identified clinical facts: age, sex, stage of care, diagnoses, medication events, lab results, vitals, recent clinical notes, and the names and roles of staff who saw the patient. **Never** the patient's name, patient number, phone, national ID or birth certificate number, date of birth, guardian or next of kin. Free-text clinical notes are sent as written, so staff should not type patient names into notes. Each request is recorded in the audit log (`ai_summary`).
+
+> **Policy decision for the hospital (Data Protection Officer):** sending even de-identified health data to an external AI service is processing of sensitive data under the Kenya Data Protection Act 2019 and may be a cross-border transfer. Before using the AI summary with real patients, the hospital needs a data processing agreement with the provider, a data protection impact assessment and a decision on where the data may be processed. With synthetic demo data this does not apply. Without a key, no data leaves the hospital network.
 
 ## 10. Assumptions (decisions made while building)
 

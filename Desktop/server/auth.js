@@ -7,7 +7,7 @@ const config = require('./config');
 const { getDb } = require('./db');
 const { audit, nowIso, HttpError, wrap } = require('./util');
 
-const CLINICAL_ROLES = ['nurse', 'doctor', 'lab'];
+const CLINICAL_ROLES = ['nurse', 'doctor', 'lab', 'pharmacist'];
 
 function signToken(user, station, sid) {
   return jwt.sign(
