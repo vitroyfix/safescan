@@ -76,4 +76,22 @@ function purgePatient(db, patientId, user, reason) {
   return rows.length;
 }
 
-module.exports = { MIN_ENROL_AGE, GUARDIAN_UNDER_AGE, enabled, encrypt, decrypt, sidecar, activeEnrolment, faceStatus, purgePatient };
+// Start the local Python sidecar (Desktop/camera) when the module is enabled.
+// Used by `npm run server`, `npm start` and Electron. FACE_AUTOSTART=0 to start it yourself.
+let child = null;
+function startSidecar() {
+  if (!enabled() || child || process.env.FACE_AUTOSTART === '0') return null;
+  const dir = path.join(__dirname, '..', '..', 'camera');
+  const py = process.env.FACE_PYTHON || path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts\\python.exe' : 'bin/python');
+  if (!fs.existsSync(py)) {
+    console.warn(`Camera module: Python not found at ${py}. See docs/CAMERA.md (install step).`);
+    return null;
+  }
+  const { spawn } = require('child_process');
+  child = spawn(py, ['-m', 'safescan_camera'], { cwd: dir, env: { ...process.env, FACE_SIDECAR_SECRET: sidecarSecret() }, stdio: ['ignore', 'inherit', 'inherit'] });
+  child.on('exit', (code) => { console.warn(`Camera sidecar stopped (code ${code}).`); child = null; });
+  process.on('exit', () => child && child.kill());
+  return child;
+}
+
+module.exports = { startSidecar, MIN_ENROL_AGE, GUARDIAN_UNDER_AGE, enabled, encrypt, decrypt, sidecar, activeEnrolment, faceStatus, purgePatient };

@@ -14,6 +14,7 @@ function start({ port = config.port, host = config.host, quiet = false } = {}) {
   }
   const jobs = require('./jobs');
   jobs.startSchedules();
+  require('./services/face').startSidecar(); // only when FACE_ENABLED=true
 
   const app = createApp();
   return new Promise((resolve, reject) => {

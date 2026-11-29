@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScanLine, CircleCheck } from 'lucide-react';
 import { get, post } from '../api.js';
+import { VerifyCamera } from '../Camera.jsx';
 import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, PageHeader } from '../components.jsx';
 
 // Desktop scan + read-back (same flow as the mobile app: GET /api/scan/:token).
@@ -138,6 +139,8 @@ export default function ScanVerify({ user }) {
               </>
             )}
           </dl>
+
+          <VerifyCamera token={token.trim()} patientId={p.patient_id} faceStatus={scan.face_status} />
 
           <div className="scan-step">
             {session ? (

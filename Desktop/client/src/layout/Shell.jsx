@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
 import { navForRole, isActive, crumbsFor } from './nav.js';
 import { PageErrorBoundary } from '../components.jsx';
+import { CameraFooter } from '../Camera.jsx';
 
 const COLLAPSE_KEY = 'safescan.sidebar.collapsed';
 
@@ -79,6 +80,7 @@ export default function Shell({ user, health, path, logout, children }) {
         </nav>
 
         <div className="sidebar-footer">
+          <CameraFooter />
           <button type="button" className="collapse-btn" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             <span className="sidebar-text">Collapse</span>

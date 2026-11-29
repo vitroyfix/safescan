@@ -59,6 +59,19 @@ r.post(
   })
 );
 
+// Enrolment status for the profile panel: flags and dates only, never face data.
+r.get(
+  '/patients/:id/face',
+  requireEnabled,
+  requireRole(...ALL),
+  wrap((req, res) => {
+    const db = getDb();
+    const p = patientOr404(db, req.params.id);
+    const e = face.activeEnrolment(db, p.id);
+    res.json({ face_status: e ? 'enrolled' : 'not_enrolled', enrolled_at: e ? e.created_at : null, consent_given_by: e ? e.consent_given_by : null, min_enrol_age: face.MIN_ENROL_AGE });
+  })
+);
+
 r.post(
   '/patients/:id/face/enrol',
   requireEnabled,
