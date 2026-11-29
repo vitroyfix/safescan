@@ -16,6 +16,7 @@ const USERS = [
   ['nurse2', 'Hellen Mutiso', 'nurse'],
   ['doctor1', 'Dr. Daniel Kiplagat', 'doctor'],
   ['lab1', 'Brian Odera', 'lab'],
+  ['pharmacist1', 'Grace Wairimu', 'pharmacist'],
   ['admin', 'System Administrator', 'admin'],
 ];
 
@@ -25,7 +26,7 @@ function seed(db) {
   db.tx(() => {
     for (const [username, full_name, role] of USERS) {
       const id = db.run('INSERT INTO users (username, password_hash, full_name, role, must_change_password) VALUES (?,?,?,?,1)', username, hash, full_name, role).lastInsertRowid;
-      users[username] = { id, username, full_name, role, station: role === 'reception' ? 'Reception' : role === 'lab' ? 'Lab' : role === 'admin' ? 'Admin Office' : 'Triage' };
+      users[username] = { id, username, full_name, role, station: role === 'reception' ? 'Reception' : role === 'lab' ? 'Lab' : role === 'admin' ? 'Admin Office' : role === 'pharmacist' ? 'Pharmacy' : 'Triage' };
     }
   });
   const U = users;
@@ -156,7 +157,21 @@ function seed(db) {
 
     // Notes / medication
     rec('mohammed', 'note', { text: 'Headache for 3 days. BP elevated. Review in consultation.' }, U.nurse1, 1.4);
-    rec('peter1', 'medication', { drug: 'Paracetamol', dose: '1 g', route: 'oral', frequency: '8-hourly', given: true }, U.nurse2, 6, { station: 'Ward A' });
+    rec('peter1', 'medication', { drug: 'Paracetamol', dose: '1 g', route: 'oral', frequency: '8-hourly', action: 'administered', given: true }, U.nurse2, 6, { station: 'Ward A' });
+    rec('peter1', 'note', { text: 'Community-acquired pneumonia, right lower lobe.', category: 'diagnosis' }, U.doctor1, 48, { station: 'Ward A' });
+    rec('peter1', 'medication', { drug: 'Ceftriaxone', dose: '1 g', route: 'IV', frequency: 'once daily', action: 'prescribed', given: false }, U.doctor1, 48, { station: 'Ward A' });
+    rec('peter1', 'medication', { drug: 'Ceftriaxone', dose: '1 g', route: 'IV', frequency: 'once daily', action: 'dispensed', given: false }, U.pharmacist1, 47, { station: 'Pharmacy' });
+    rec('peter1', 'medication', { drug: 'Ceftriaxone', dose: '1 g', route: 'IV', frequency: 'once daily', action: 'administered', given: true }, U.nurse1, 30, { station: 'Ward A' });
+    // Outpatient journey today: triage -> doctor -> lab ordered (waiting for result)
+    rec('mohammed', 'note', { text: 'Suspected hypertension (stage 1). Recheck BP in 2 weeks; random blood sugar ordered.', category: 'diagnosis' }, U.doctor1, 1.1, { station: 'Consultation 1' });
+    // Malaria inpatient: diagnosis, prescription, dispensed, given
+    rec('mary', 'note', { text: 'Uncomplicated P. falciparum malaria.', category: 'diagnosis' }, U.doctor1, 2.8, { station: 'Ward B' });
+    rec('mary', 'medication', { drug: 'Artemether-lumefantrine (AL)', dose: '4 tablets', route: 'oral', frequency: 'twice daily for 3 days', action: 'prescribed', given: false }, U.doctor1, 2.8, { station: 'Ward B' });
+    rec('mary', 'medication', { drug: 'Artemether-lumefantrine (AL)', dose: '4 tablets', route: 'oral', frequency: 'twice daily for 3 days', action: 'dispensed', given: false }, U.pharmacist1, 2.5, { station: 'Pharmacy' });
+    rec('mary', 'medication', { drug: 'Artemether-lumefantrine (AL)', dose: '4 tablets', route: 'oral', frequency: 'twice daily for 3 days', action: 'administered', given: true }, U.nurse1, 2, { station: 'Ward B' });
+    // Outpatient seen by the doctor, prescription waiting at the pharmacy
+    rec('muhammad', 'note', { text: 'Acute tonsillitis.', category: 'diagnosis' }, U.doctor1, 0.7, { station: 'Consultation 2' });
+    rec('muhammad', 'medication', { drug: 'Amoxicillin', dose: '500 mg', route: 'oral', frequency: '8-hourly for 5 days', action: 'prescribed', given: false }, U.doctor1, 0.7, { station: 'Consultation 2' });
     rec('kiprotich', 'note', { text: 'Patient hard of hearing. Son (next of kin) confirms identity at visiting hours.' }, U.nurse2, 9, { station: 'Ward B' });
     rec('ahmed', 'vitals', { temperature: 36.7, bp_systolic: 130, bp_diastolic: 84, pulse: 70, weight: 88 }, U.nurse1, 2, { override: 'Scanner battery flat; identity confirmed verbally with ID card' });
 
@@ -206,4 +221,17 @@ if (require.main === module) {
   db.close();
 }
 
-module.exports = { seed, USERS };
+// Adds any demo login missing from an existing database (never changes existing users).
+function ensureDemoUsers(db) {
+  const added = [];
+  let hash = null;
+  for (const [username, full_name, role] of USERS) {
+    if (db.get('SELECT id FROM users WHERE username = ?', username)) continue;
+    hash = hash || bcrypt.hashSync('demo1234', 10);
+    db.run('INSERT INTO users (username, password_hash, full_name, role, must_change_password) VALUES (?,?,?,?,1)', username, hash, full_name, role);
+    added.push(username);
+  }
+  return added;
+}
+
+module.exports = { seed, USERS, ensureDemoUsers };

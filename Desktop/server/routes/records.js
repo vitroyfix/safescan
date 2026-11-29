@@ -34,7 +34,7 @@ function logOverride(user, patient, override, what) {
 
 r.post(
   '/patients/:id/records',
-  requireRole('nurse', 'doctor', 'lab'),
+  requireRole('nurse', 'doctor', 'lab', 'pharmacist'),
   wrap((req, res) => {
     const db = getDb();
     const p = svc.getPatient(db, req.params.id);
@@ -43,7 +43,7 @@ r.post(
     const type = b.type;
     if (!recs.RECORD_TYPES.includes(type) || type === 'movement') throw new HttpError(400, 'type must be vitals, lab_test, note or medication');
     if (!recs.ROLE_RECORD_TYPES[req.user.role].includes(type)) throw new HttpError(403, `Role ${req.user.role} cannot add ${type}`, 'FORBIDDEN');
-    const data = recs.validateData(type, b.data);
+    const data = recs.validateData(type, b.data, { role: req.user.role });
     if (type === 'lab_test' && data.status === 'resulted' && req.user.role !== 'lab' && req.user.role !== 'doctor') throw new HttpError(403, 'Only lab staff or doctors can enter results', 'FORBIDDEN');
     const g = gate(db, req.user, p, { needsRecentScan: type === 'lab_test' && data.status === 'sample_taken', overrideReason: b.override_reason, what: type.replace('_', ' ') });
     const warnings = [];
@@ -62,7 +62,7 @@ r.post(
 // Append a correction or a new lab status. Never updates the original row.
 r.post(
   '/records/:id/amend',
-  requireRole('nurse', 'doctor', 'lab'),
+  requireRole('nurse', 'doctor', 'lab', 'pharmacist'),
   wrap((req, res) => {
     const db = getDb();
     const original = db.get('SELECT * FROM records WHERE id = ?', Number(req.params.id));
@@ -82,7 +82,10 @@ r.post(
       if (merged.result === undefined && prev.result && merged.status === 'resulted') merged.result = prev.result;
       if (merged.status === 'resulted' && req.user.role === 'nurse') throw new HttpError(403, 'Only lab staff or doctors can enter results', 'FORBIDDEN');
     }
-    const data = recs.validateData(root.type, merged, { isAmendment: true });
+    // A correction keeps the fields it does not change (e.g. the medication step, the note category).
+    if (root.type === 'medication' || root.type === 'note') merged = { ...prev, ...merged };
+    delete merged.correction_reason;
+    const data = recs.validateData(root.type, merged, { isAmendment: true, role: req.user.role });
     const correction = b.reason ? String(b.reason).trim().slice(0, 500) : null;
     if (correction) data.correction_reason = correction;
     const isStatusChange = root.type === 'lab_test' && data.status !== prev.status;

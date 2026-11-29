@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   full_name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('reception','nurse','doctor','lab','admin')),
+  role TEXT NOT NULL CHECK (role IN ('reception','nurse','doctor','lab','admin','pharmacist')),
   must_change_password INTEGER NOT NULL DEFAULT 1,
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -351,7 +351,33 @@ let instance = null;
 function open(file = config.dbFile) {
   const db = new DB(file);
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+// Upgrades databases created by older versions in place (no reseed needed).
+function migrate(db) {
+  // v2: 'pharmacist' role. SQLite cannot alter a CHECK constraint, so the users table is
+  // rebuilt from its own CREATE statement with the new role list (all rows and columns kept).
+  const row = db.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'");
+  if (row && !row.sql.includes("'pharmacist'")) {
+    const newSql = row.sql
+      .replace(/CREATE TABLE\s+("?users"?)/i, 'CREATE TABLE users_v2')
+      .replace(/role IN \(([^)]*)\)/, (m, list) => `role IN (${list},'pharmacist')`);
+    const cols = db.all('PRAGMA table_info(users)').map((c) => `"${c.name}"`).join(', ');
+    db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      db.tx(() => {
+        db.exec(newSql);
+        db.exec(`INSERT INTO users_v2 (${cols}) SELECT ${cols} FROM users`);
+        db.exec('DROP TABLE users');
+        db.exec('ALTER TABLE users_v2 RENAME TO users');
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON');
+    }
+    db.cache.clear();
+  }
 }
 
 function getDb() {

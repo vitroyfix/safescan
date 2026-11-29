@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { ScanLine, CircleCheck } from 'lucide-react';
+import { ShieldCheck, CircleCheck } from 'lucide-react';
 import { get, post } from '../api.js';
 import { VerifyCamera } from '../Camera.jsx';
 import { ErrorBox, AllergyBanner, fmtDate, ago, cap, Field, PageHeader } from '../components.jsx';
+import { StageStepper, HandoverSummary } from '../CareSummary.jsx';
 
-// Desktop scan + read-back (same flow as the mobile app: GET /api/scan/:token).
+// Desktop verify + read-back. A PC cannot scan with a camera, so the code is typed, pasted,
+// or entered by a USB barcode reader (which types into the box). Same API as the mobile app.
 export default function ScanVerify({ user }) {
   const [token, setToken] = useState('');
   const [scan, setScan] = useState(null);
@@ -57,16 +59,16 @@ export default function ScanVerify({ user }) {
   return (
     <div className="scan-page">
       <PageHeader
-        title="Scan / Verify"
-        description="Scan a receipt or band with a barcode scanner, paste a token, or type the printed fallback code. Then confirm the patient with a read-back."
+        title="Verify"
+        description="Type the short code printed on the receipt or band (e.g. K7QM-3XHP) or paste the token. A USB barcode reader also works: it types into the box. Then confirm the patient with a read-back."
       />
       <form onSubmit={doScan} className="card scan-bar">
         <div className="search-field">
-          <ScanLine size={20} aria-hidden="true" />
-          <input className="mono" aria-label="Scan token or fallback code" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Scan, paste a token, or type a code like K7QM-3XHP" autoFocus />
+          <ShieldCheck size={20} aria-hidden="true" />
+          <input className="mono" aria-label="Receipt code or token" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Type the receipt code (e.g. K7QM-3XHP) or paste the token" autoFocus />
         </div>
         <button type="submit" className="big" disabled={!token.trim()}>
-          Scan
+          Verify
         </button>
         <p className="hint scan-hint">
           Logged as <strong>{user.full_name}</strong> at <strong>{user.station}</strong>.
@@ -100,6 +102,13 @@ export default function ScanVerify({ user }) {
           </div>
 
           <AllergyBanner p={p} compact />
+
+          {p.care_summary && (
+            <div className="verify-summary">
+              <StageStepper stage={p.care_summary.stage} />
+              <HandoverSummary patientId={p.patient_id} fallbackText={p.care_summary.summary_text} />
+            </div>
+          )}
 
           <dl className="kv scan-facts">
             <dt>Last seen by</dt>
@@ -153,7 +162,7 @@ export default function ScanVerify({ user }) {
                     Open patient / add records
                   </a>
                   <button className="secondary" onClick={reset}>
-                    Next scan
+                    Verify another patient
                   </button>
                 </div>
               </>

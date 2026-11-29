@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { ShieldCheck, Eye, EyeOff, ScanLine, GitMerge, ScrollText, CircleAlert, LogIn } from 'lucide-react';
+import { Eye, EyeOff, ScanLine, GitMerge, ScrollText, CircleAlert, LogIn } from 'lucide-react';
 import { post, setSession } from '../api.js';
 import { Field } from '../components.jsx';
 
@@ -70,7 +70,7 @@ function AuthCard({ title, subtitle, children }) {
     <div className="auth-card">
       <div className="auth-card-head">
         <span className="auth-logo" aria-hidden="true">
-          <ShieldCheck size={26} />
+          <img src="/navy-cross.svg" alt="" />
         </span>
         <h1>{title}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
@@ -150,7 +150,10 @@ export default function Login({ health, onLogin }) {
       <aside className="auth-brand" aria-hidden="true">
         <div className="auth-brand-inner">
           <div className="auth-brand-mark">
-            <ShieldCheck size={28} /> SafeScan
+            <span className="auth-brand-mark-icon" aria-hidden="true">
+              <img src="/navy-cross.svg" alt="" />
+            </span>
+            SafeScan
           </div>
           <h2>Right patient, right record.</h2>
           <ul className="principles">

@@ -3,9 +3,14 @@ import { get, post, put } from '../api.js';
 import { useLoad, ErrorBox, AllergyBanner, fmtDate, fmtDob, fmtAge, ago, cap, Modal, Field, ReasonModal, Loading } from '../components.jsx';
 import { go } from '../App.jsx';
 import { CameraPanel } from '../Camera.jsx';
+import CareSummary from '../CareSummary.jsx';
 
-const CLINICAL = ['nurse', 'doctor', 'lab'];
-const RECORD_ROLES = { vitals: ['nurse', 'doctor'], lab_test: ['nurse', 'doctor', 'lab'], note: ['nurse', 'doctor', 'lab'], medication: ['nurse', 'doctor'] };
+const CLINICAL = ['nurse', 'doctor', 'lab', 'pharmacist'];
+const RECORD_ROLES = { vitals: ['nurse', 'doctor'], lab_test: ['nurse', 'doctor', 'lab'], note: ['nurse', 'doctor', 'lab', 'pharmacist'], medication: ['nurse', 'doctor', 'pharmacist'] };
+// Who may edit patient details, and which medication steps each role records.
+const EDIT_ROLES = ['reception', 'admin', 'nurse', 'doctor', 'pharmacist'];
+const MED_STEPS = { doctor: ['prescribed', 'dispensed', 'administered'], pharmacist: ['dispensed'], nurse: ['administered'] };
+const MED_STEP_LABEL = { prescribed: 'Prescribed', dispensed: 'Dispensed (pharmacy)', administered: 'Given to patient' };
 
 const initialsOf = (name) =>
   (name || '?')
@@ -28,8 +33,8 @@ export function describeRecord(r) {
     return `Vitals: ${parts.join(' · ')}`;
   }
   if (r.type === 'lab_test') return `Lab test: ${d.test_name || ''} - ${cap(d.status)}${d.result ? `. Result: ${d.result}` : ''}${d.flagged ? ' (ABNORMAL)' : ''}`;
-  if (r.type === 'note') return `Note: ${d.text}`;
-  if (r.type === 'medication') return `Medication: ${[d.drug, d.dose, d.route, d.frequency].filter(Boolean).join(' ')}${d.given === false ? ' (not given)' : ''}`;
+  if (r.type === 'note') return `${d.category && d.category !== 'general' ? cap(d.category) : 'Note'}: ${d.text}`;
+  if (r.type === 'medication') return `Medication ${d.action ? MED_STEP_LABEL[d.action].toLowerCase() : d.given === false ? 'not given' : 'given'}: ${[d.drug, d.dose, d.route, d.frequency].filter(Boolean).join(' ')}`;
   if (r.type === 'movement') {
     if (d.action === 'admit') return `Admitted to ${d.ward} ${d.bed || ''}${d.admitting_doctor ? ` under ${d.admitting_doctor}` : ''}`;
     if (d.action === 'transfer') return `Transferred from ${d.from_ward} ${d.from_bed || ''} to ${d.ward} ${d.bed || ''}${d.reason ? ` (${d.reason})` : ''}`;
@@ -108,7 +113,7 @@ export default function Profile({ id, user }) {
       </div>
 
       <AllergyBanner p={p} />
-      {['nurse', 'doctor'].includes(role) && p.allergy_status === 'not_recorded' && (
+      {['nurse', 'doctor', 'pharmacist'].includes(role) && p.allergy_status === 'not_recorded' && (
         <div className="btn-row" style={{ marginTop: '-0.5rem' }}>
           <button className="secondary" onClick={() => setModal('allergy')}>
             Record allergies now
@@ -128,6 +133,8 @@ export default function Profile({ id, user }) {
           <strong>Temporary record:</strong> no consent to store. Personal details will be anonymised after {fmtDate(p.data_delete_after, false)}.
         </div>
       )}
+
+      <CareSummary cs={data.care_summary} patientId={p.id} refreshKey={data.generated_at} />
 
       <div className="pair">
         <div className="card">
@@ -151,7 +158,7 @@ export default function Profile({ id, user }) {
             </div>
           ) : (
             <div>
-              Not scanned by you in the last 10 minutes. Adding records needs a scan + read-back, or an override reason. <a href="#/scan">Open Scan / Verify</a>
+              Not scanned by you in the last 10 minutes. Adding records needs a verified code + read-back, or an override reason. <a href="#/scan">Open Verify</a>
             </div>
           )}
         </div>
@@ -197,7 +204,7 @@ export default function Profile({ id, user }) {
               Discharge
             </button>
           )}
-          {['reception', 'admin'].includes(role) && !p.anonymised_at && (
+          {EDIT_ROLES.includes(role) && !p.anonymised_at && (
             <button className="secondary" onClick={() => setModal('edit')}>
               Edit details
             </button>
@@ -233,7 +240,7 @@ export default function Profile({ id, user }) {
             <dt>Current medication</dt>
             <dd>{adm.current_medication || '-'}</dd>
           </dl>
-          {['nurse', 'doctor'].includes(role) && (
+          {['nurse', 'doctor', 'pharmacist'].includes(role) && (
             <button className="link" onClick={() => setModal('meds')}>
               Update current medication
             </button>
@@ -387,7 +394,7 @@ export default function Profile({ id, user }) {
         )}
       </section>
 
-      {['vitals', 'lab_test', 'note', 'medication'].includes(modal) && <RecordModal type={modal} patient={p} onClose={() => setModal(null)} onDone={done} />}
+      {['vitals', 'lab_test', 'note', 'medication'].includes(modal) && <RecordModal type={modal} role={role} patient={p} onClose={() => setModal(null)} onDone={done} />}
       {modal && modal.amendLab && <AmendLabModal lab={modal.amendLab} role={role} onClose={() => setModal(null)} onDone={done} />}
       {modal && modal.correct && <CorrectModal record={modal.correct} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'admit' && <AdmitModal p={p} onClose={() => setModal(null)} onDone={() => go(`/patients/${p.id}/receipt?admitted=1`)} />}
@@ -417,8 +424,9 @@ export default function Profile({ id, user }) {
 }
 
 // Add a record. If the scan gate blocks, offer an override with a reason.
-function RecordModal({ type, patient, onClose, onDone }) {
-  const [d, setD] = useState(type === 'lab_test' ? { status: 'ordered' } : {});
+function RecordModal({ type, role, patient, onClose, onDone }) {
+  const medSteps = MED_STEPS[role] || ['administered'];
+  const [d, setD] = useState(type === 'lab_test' ? { status: 'ordered' } : type === 'medication' ? { action: medSteps[0] } : type === 'note' ? { category: 'general' } : {});
   const [override, setOverride] = useState('');
   const [blocked, setBlocked] = useState(null);
   const [err, setErr] = useState(null);
@@ -472,10 +480,31 @@ function RecordModal({ type, patient, onClose, onDone }) {
             )}
           </>
         )}
-        {type === 'note' && <Field label="Note"><textarea rows={4} value={d.text || ''} onChange={set('text')} autoFocus /></Field>}
+        {type === 'note' && (
+          <>
+            <Field label="Type of note">
+              <select value={d.category} onChange={set('category')}>
+                <option value="general">General note</option>
+                <option value="diagnosis">Diagnosis</option>
+                <option value="plan">Plan</option>
+                <option value="referral">Referral</option>
+              </select>
+            </Field>
+            <Field label="Note"><textarea rows={4} value={d.text || ''} onChange={set('text')} autoFocus /></Field>
+          </>
+        )}
         {type === 'medication' && (
           <>
             <AllergyBanner p={patient} compact />
+            <Field label="Step" hint="Doctors prescribe, the pharmacy dispenses, nurses record when it is given.">
+              <select value={d.action} onChange={set('action')}>
+                {medSteps.map((s) => (
+                  <option key={s} value={s}>
+                    {MED_STEP_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <div className="grid2">
               <Field label="Drug"><input value={d.drug || ''} onChange={set('drug')} autoFocus /></Field>
               <Field label="Dose"><input value={d.dose || ''} onChange={set('dose')} /></Field>
@@ -498,7 +527,7 @@ function RecordModal({ type, patient, onClose, onDone }) {
             {blocked ? 'Save WITHOUT scan (override)' : 'Save'}
           </button>
           <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-          {blocked && <a className="btn secondary" href="#/scan">Go and scan instead</a>}
+          {blocked && <a className="btn secondary" href="#/scan">Go and verify instead</a>}
         </div>
       </form>
     </Modal>

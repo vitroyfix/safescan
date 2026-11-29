@@ -126,7 +126,7 @@ export default function Receipt({ id, query }) {
 
             <div className="card">
               <h2 className="card-title">Scan token</h2>
-              <p className="small muted">Paste into Scan / Verify if the printed code cannot be scanned.</p>
+              <p className="small muted">Paste into Verify if the printed code cannot be scanned.</p>
               <div className="copybox">
                 <code>{r.token}</code>
                 <CopyButton text={r.token} label="Copy token" />

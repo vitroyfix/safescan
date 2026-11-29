@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ShieldCheck, PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, MapPin, ChevronDown, LogOut, ChevronRight } from 'lucide-react';
 import { navForRole, isActive, crumbsFor } from './nav.js';
 import { PageErrorBoundary } from '../components.jsx';
 import { CameraFooter } from '../Camera.jsx';
@@ -46,8 +46,8 @@ export default function Shell({ user, health, path, logout, children }) {
       </button>
       <aside className="sidebar no-print" aria-label="Main navigation">
         <a className="sidebar-brand" href="#/" title="SafeScan">
-          <span className="logo">
-            <ShieldCheck size={20} aria-hidden="true" />
+          <span className="logo" aria-hidden="true">
+            <img src="/navy-cross.svg" alt="" />
           </span>
           <span className="sidebar-text">
             <strong>SafeScan</strong>

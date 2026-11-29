@@ -8,10 +8,11 @@ const svc = require('../services/patients');
 const profile = require('../services/profile');
 const matcher = require('../matcher');
 const recs = require('../services/records');
+const ai = require('../services/ai');
 const { audit, wrap, HttpError, nowIso, startOfToday, normalisePhone, normaliseShortCode, fullName, ageFromDob } = require('../util');
 
 const r = express.Router();
-const ALL = ['reception', 'nurse', 'doctor', 'lab', 'admin'];
+const ALL = ['reception', 'nurse', 'doctor', 'lab', 'pharmacist', 'admin'];
 
 // ---- registration
 r.post(
@@ -92,7 +93,7 @@ r.get(
 
 // ---- dashboard: today's numbers, 14-day trends, wards, lab pipeline (clinical roles only)
 const DASH_DAYS = 14;
-const CLINICAL_ROLES = ['nurse', 'doctor', 'lab'];
+const { CLINICAL_ROLES } = require('../auth');
 
 function dayStarts(n) {
   // Local-midnight boundaries for the last n days, oldest first.
@@ -169,6 +170,13 @@ r.get(
 
     const last = DASH_DAYS - 1;
     res.json({
+      // Flat counts read by the mobile app's Home tab.
+      scans_today: db.get("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'scan' AND created_at >= ?", today).n,
+      visits_today: visits[last],
+      registered_today: registered[last],
+      inpatients_admitted: db.get('SELECT COUNT(*) AS n FROM admissions WHERE discharged_at IS NULL').n,
+      checks_today: checks[last],
+      records_today: records[last],
       days: starts.map((d) => d.toISOString()),
       today: {
         registered: registered[last],
@@ -201,7 +209,33 @@ r.get(
   })
 );
 
-// ---- update details. Old values are logged. Clinical staff may update allergies only.
+// ---- care summary: stage of care, clinicians seen, medication journey (role-filtered)
+r.get(
+  '/patients/:id/care-summary',
+  requireRole(...ALL),
+  wrap((req, res) => {
+    const db = getDb();
+    const p = svc.getPatient(db, req.params.id);
+    res.json(profile.careSummaryWithText(db, req.user, p));
+  })
+);
+
+// ---- handover summary written by AI when configured, otherwise by rules
+r.get(
+  '/patients/:id/ai-summary',
+  requireRole(...ALL),
+  wrap(async (req, res) => {
+    const db = getDb();
+    const p = svc.getPatient(db, req.params.id);
+    if (p.anonymised_at) throw new HttpError(409, 'This record has been anonymised');
+    const result = await ai.handoverSummary(db, req.user, p, { refresh: req.query.refresh === '1' });
+    audit(req.user, 'ai_summary', p.id, { source: result.source, cached: !!result.cached, model: result.model });
+    res.json(result);
+  })
+);
+
+// ---- update details. Old values are logged.
+// Reception, admin, doctors, nurses and pharmacists may edit; lab staff may not.
 r.put(
   '/patients/:id',
   requireRole(...ALL),
@@ -211,7 +245,7 @@ r.put(
     if (p.anonymised_at) throw new HttpError(409, 'This record has been anonymised and cannot be edited');
     const body = req.body || {};
     const input = svc.normaliseInput(body);
-    const allowed = ['reception', 'admin'].includes(req.user.role) ? svc.PATIENT_FIELDS : ['nurse', 'doctor'].includes(req.user.role) ? ['allergy_status', 'allergies'] : [];
+    const allowed = ['reception', 'admin', 'nurse', 'doctor', 'pharmacist'].includes(req.user.role) ? svc.PATIENT_FIELDS : [];
     if (!allowed.length) throw new HttpError(403, 'Your role cannot edit patient details', 'FORBIDDEN');
     const changes = {};
     for (const f of Object.keys(input)) {
@@ -221,8 +255,11 @@ r.put(
     }
     if (!Object.keys(changes).length) return res.json({ ok: true, changes: {} });
     const merged = { ...p, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v.to])) };
-    if (!p.is_temporary_identity && ['reception', 'admin'].includes(req.user.role)) {
-      const errors = svc.validateRegistration(merged);
+    if (!p.is_temporary_identity) {
+      let errors = svc.validateRegistration(merged);
+      // Clinical staff are only held to the fields they changed, so a gap elsewhere in an old
+      // record never blocks an urgent fix such as recording allergies.
+      if (!['reception', 'admin'].includes(req.user.role)) errors = Object.fromEntries(Object.entries(errors).filter(([k]) => k in changes));
       if (Object.keys(errors).length) throw new HttpError(400, 'Please fix the highlighted fields', 'VALIDATION', { fields: errors });
     }
     if (merged.allergy_status === 'known' && !merged.allergies) throw new HttpError(400, 'List the allergies', 'VALIDATION', { fields: { allergies: 'List the allergies' } });

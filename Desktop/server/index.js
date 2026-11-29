@@ -11,6 +11,10 @@ function start({ port = config.port, host = config.host, quiet = false } = {}) {
   if (users === 0) {
     if (!quiet) console.log('Empty database: loading synthetic demo data (npm run seed to reset).');
     require('./seed').seed(db);
+  } else if (config.demoMode) {
+    // Demo logins added in newer versions (e.g. pharmacist1) appear without a reseed.
+    const added = require('./seed').ensureDemoUsers(db);
+    if (added.length && !quiet) console.log(`Added demo login(s): ${added.join(', ')} (password demo1234)`);
   }
   const jobs = require('./jobs');
   jobs.startSchedules();

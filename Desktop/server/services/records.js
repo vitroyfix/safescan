@@ -11,9 +11,22 @@ const ROLE_RECORD_TYPES = {
   nurse: ['vitals', 'note', 'medication', 'lab_test'],
   doctor: ['vitals', 'note', 'medication', 'lab_test'],
   lab: ['lab_test', 'note'],
+  pharmacist: ['medication', 'note'],
   reception: [],
   admin: [],
 };
+
+// Medication journey: the doctor prescribes, the pharmacist dispenses, the nurse gives it.
+const MED_ACTIONS = ['prescribed', 'dispensed', 'administered'];
+const DEFAULT_MED_ACTION = { doctor: 'prescribed', pharmacist: 'dispensed', nurse: 'administered' };
+const MED_ACTION_ROLES = { prescribed: ['doctor'], dispensed: ['pharmacist', 'doctor'], administered: ['nurse', 'doctor'] };
+const MED_ACTION_HINT = {
+  prescribed: 'Only doctors prescribe.',
+  dispensed: 'Dispensing is done by the pharmacy.',
+  administered: 'Giving medication is recorded by nurses or doctors.',
+};
+// Notes can be tagged so the care summary can pick out diagnoses and plans.
+const NOTE_CATEGORIES = ['general', 'diagnosis', 'plan', 'referral'];
 
 const num = (v, min, max) => {
   if (v === undefined || v === null || v === '') return null;
@@ -23,7 +36,7 @@ const num = (v, min, max) => {
 };
 
 // Validate and normalise the JSON data for a record type.
-function validateData(type, data, { isAmendment = false } = {}) {
+function validateData(type, data, { isAmendment = false, role = null } = {}) {
   data = data && typeof data === 'object' ? data : {};
   const str = (v, max = 2000) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null);
   if (type === 'vitals') {
@@ -57,12 +70,22 @@ function validateData(type, data, { isAmendment = false } = {}) {
   if (type === 'note') {
     const text = str(data.text, 4000);
     if (!text) throw new HttpError(400, 'Note text is required');
-    return { text };
+    const category = data.category || 'general';
+    if (!NOTE_CATEGORIES.includes(category)) throw new HttpError(400, `Note category must be one of ${NOTE_CATEGORIES.join(', ')}`);
+    return { text, category };
   }
   if (type === 'medication') {
     const drug = str(data.drug, 200);
     if (!drug) throw new HttpError(400, 'Drug name is required');
-    return { drug, dose: str(data.dose, 100), route: str(data.route, 50), frequency: str(data.frequency, 100), given: data.given !== false, note: str(data.note, 500) };
+    // Older clients send only `given`; map that onto the medication journey.
+    const fromGiven = data.given === false ? 'prescribed' : data.given === true ? (role === 'pharmacist' ? 'dispensed' : 'administered') : null;
+    const action = data.action || fromGiven || DEFAULT_MED_ACTION[role] || 'administered';
+    if (!MED_ACTIONS.includes(action)) throw new HttpError(400, `Medication action must be one of ${MED_ACTIONS.join(', ')}`);
+    if (role && MED_ACTION_ROLES[action] && !MED_ACTION_ROLES[action].includes(role)) {
+      throw new HttpError(403, `A ${role} cannot record medication as "${action}". ${MED_ACTION_HINT[action]}`, 'FORBIDDEN');
+    }
+    const given = action === 'administered';
+    return { drug, dose: str(data.dose, 100), route: str(data.route, 50), frequency: str(data.frequency, 100), action, given, note: str(data.note, 500) };
   }
   if (type === 'movement') return data;
   throw new HttpError(400, `Unknown record type "${type}"`);
@@ -140,4 +163,4 @@ function labTests(records) {
   return out.sort((a, b) => b.id - a.id);
 }
 
-module.exports = { RECORD_TYPES, LAB_STATUSES, ROLE_RECORD_TYPES, validateData, insertRecord, validScanSession, parse, rootOf, labTests };
+module.exports = { RECORD_TYPES, LAB_STATUSES, ROLE_RECORD_TYPES, MED_ACTIONS, DEFAULT_MED_ACTION, NOTE_CATEGORIES, validateData, insertRecord, validScanSession, parse, rootOf, labTests };
