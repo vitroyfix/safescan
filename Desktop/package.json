@@ -2,7 +2,7 @@
   "name": "safescan",
   "productName": "SafeScan",
   "version": "1.0.0",
-  "description": "SafeScan - right patient, right record. Desktop app and backend API (DEMO - synthetic data only).",
+  "description": "SafeScan - right patient, right record. Desktop app and backend API.",
   "main": "electron/main.js",
   "private": true,
   "scripts": {
@@ -34,11 +34,14 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
     "cross-env": "^10.1.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
+    "lucide-react": "^1.83.0",
     "playwright-core": "^1.65.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -50,7 +53,7 @@
   "build": {
     "appId": "ke.co.gnrsh.safescan",
     "productName": "SafeScan",
-    "copyright": "SafeScan hackathon team - DEMO, synthetic data only",
+    "copyright": "SafeScan team",
     "directories": {
       "buildResources": "build",
       "output": "release"

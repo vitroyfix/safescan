@@ -12,38 +12,6 @@ const { audit, wrap, HttpError, nowIso, startOfToday, normalisePhone, normaliseS
 const r = express.Router();
 const ALL = ['reception', 'nurse', 'doctor', 'lab', 'admin'];
 
-function formatMatches(db, m) {
-  const fmt = (x) => ({
-    type: x.type,
-    family_kind: x.family_kind,
-    name_level: x.name_level,
-    score: x.score,
-    why_flagged: x.why_flagged,
-    what_would_settle_it: x.what_would_settle_it,
-    matching_identifiers: x.identifiers.strong,
-    conflicting_identifiers: x.identifiers.conflicts,
-    patient: svc.alertSummary(db, x.patient),
-  });
-  return { possible_duplicates: m.possible_duplicates.map(fmt), name_alerts: m.name_alerts.map(fmt), family_alerts: m.family_alerts.map(fmt) };
-}
-
-function runCheck(db, input, excludeId = null) {
-  const all = svc.loadMatchablePatients(db).filter((p) => p.id !== excludeId);
-  const candidate = { id: -1, ...input, aliases: input.aliases || [] };
-  return formatMatches(db, matcher.findMatches(candidate, all, { nameAlertScope: svc.activeTodayIds(db) }));
-}
-
-// ---- two-tier duplicate / name-alert check
-r.post(
-  '/patients/check-duplicates',
-  requireRole('reception', 'nurse', 'doctor', 'admin'),
-  wrap((req, res) => {
-    const db = getDb();
-    const input = svc.normaliseInput(req.body || {});
-    res.json(runCheck(db, input, req.body && req.body.exclude_patient_id ? Number(req.body.exclude_patient_id) : null));
-  })
-);
-
 // ---- registration
 r.post(
   '/patients',
@@ -56,88 +24,14 @@ r.post(
     const errors = svc.validateRegistration(input);
     if (Object.keys(errors).length) throw new HttpError(400, 'Please fix the highlighted fields', 'VALIDATION', { fields: errors });
 
-    const matches = runCheck(db, input);
-    const flagged = [...matches.possible_duplicates, ...matches.name_alerts];
-    const decision = body.match_decision || null;
-
-    // Force a choice when anything was flagged.
-    if (flagged.length && !decision) {
-      return res.status(409).json({ error: 'Possible matches found. Choose "Same person" or "Different person" for each before saving.', code: 'MATCH_DECISION_REQUIRED', ...matches });
-    }
-    if (decision && decision.choice === 'same_person') {
-      // Never create a second record: open the existing one and start a new visit.
-      const existing = svc.getPatient(db, decision.existing_patient_id);
-      const visit = db.tx(() => {
-        const v = svc.createVisit(db, req.user, existing.id);
-        audit(req.user, 'create_visit', existing.id, { reason: 'Registration matched existing record (same person chosen)', visit_id: v.visit_id });
-        return v;
-      });
-      return res.json({ existing: true, patient_id: existing.id, patient_number: existing.patient_number, visit });
-    }
-    if (flagged.length) {
-      const reviewed = new Set((decision.reviewed_patient_ids || []).map(Number));
-      const missing = flagged.filter((f) => !reviewed.has(f.patient.id));
-      if (decision.choice !== 'new_patient' || missing.length) {
-        return res.status(409).json({ error: 'Every flagged record must be reviewed before creating a new patient.', code: 'MATCH_DECISION_REQUIRED', ...matches });
-      }
-      if (matches.possible_duplicates.length && !(decision.reason && String(decision.reason).trim())) {
-        throw new HttpError(400, 'A possible duplicate was found. Give a reason why this is a different person (e.g. "different national ID checked").', 'REASON_REQUIRED');
-      }
-    }
-
     const created = db.tx(() => {
       const id = svc.insertPatient(db, req.user, input, { identity_source: body.identity_source });
       const visit = svc.createVisit(db, req.user, id);
-      for (const f of flagged) {
-        db.run('INSERT INTO alert_decisions (patient_a, patient_b, alert_type, decision, note, user_id, created_at) VALUES (?,?,?,?,?,?,?)', id, f.patient.id, f.type, 'different', decision && decision.reason ? String(decision.reason).slice(0, 500) : 'Reviewed at registration', req.user.id, nowIso());
-      }
-      audit(req.user, 'create_patient', id, {
-        flagged: flagged.map((f) => ({ type: f.type, patient_id: f.patient.id })),
-        decision: decision ? decision.choice : null,
-        consent_to_store: !!input.consent_to_store,
-      });
+      audit(req.user, 'create_patient', id, { consent_to_store: !!input.consent_to_store });
       return { id, visit };
     });
     const p = svc.getPatient(db, created.id);
-    res.status(201).json({ existing: false, patient_id: p.id, patient_number: p.patient_number, temporary_record: !p.consent_to_store, data_delete_after: p.data_delete_after, visit: created.visit });
-  })
-);
-
-// ---- quick unidentified registration (workflow E)
-r.post(
-  '/patients/unidentified',
-  requireRole('reception', 'nurse', 'doctor', 'admin'),
-  wrap((req, res) => {
-    const db = getDb();
-    const b = req.body || {};
-    const sex = ['male', 'female', 'unknown'].includes(b.sex) ? b.sex : 'unknown';
-    if (!b.estimated_age_range) throw new HttpError(400, 'Estimated age range is required', 'VALIDATION', { fields: { estimated_age_range: 'Required' } });
-    const label = { male: 'Male', female: 'Female', unknown: 'Person' }[sex];
-    const result = db.tx(() => {
-      const n = db.get(`INSERT INTO counters (name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value`, `unknown_${sex}`).value;
-      const tempLabel = `Unknown ${label} ${n}`;
-      const id = svc.insertPatient(
-        db,
-        req.user,
-        { sex, estimated_age_range: svc.cleanStr(b.estimated_age_range, 30), allergy_status: 'not_recorded', identity_notes: svc.cleanStr(b.descriptive_notes || b.identity_notes, 1000), consent_to_store: 1 },
-        {
-          is_temporary_identity: true,
-          temporary_label: tempLabel,
-          found_location: svc.cleanStr(b.found_location, 200),
-          brought_by: svc.cleanStr(b.brought_by, 200),
-          arrival_time: svc.cleanStr(b.arrival_time, 30) || nowIso(),
-          identity_source: b.identity_source || `Observed by ${req.user.full_name} on arrival`,
-        }
-      );
-      for (const [field, value] of [['found_location', b.found_location], ['brought_by', b.brought_by], ['descriptive_notes', b.descriptive_notes || b.identity_notes]]) {
-        if (value) db.run('INSERT INTO identity_sources (patient_id, field, value, source, recorded_by, created_at) VALUES (?,?,?,?,?,?)', id, field, String(value).slice(0, 1000), b.identity_source || `Recorded by ${req.user.full_name} on arrival`, req.user.id, nowIso());
-      }
-      const visit = svc.createVisit(db, req.user, id);
-      audit(req.user, 'create_patient', id, { unidentified: true, label: tempLabel });
-      return { id, visit, tempLabel };
-    });
-    const p = svc.getPatient(db, result.id);
-    res.status(201).json({ patient_id: p.id, patient_number: p.patient_number, temporary_label: result.tempLabel, visit: result.visit });
+    res.status(201).json({ patient_id: p.id, patient_number: p.patient_number, temporary_record: !p.consent_to_store, data_delete_after: p.data_delete_after, visit: created.visit });
   })
 );
 

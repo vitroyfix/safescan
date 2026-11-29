@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { post } from '../api.js';
-import { Field, ErrorBox, PersonCard, WhyFlagged, alertLabel, fmtDate } from '../components.jsx';
+import { Field, ErrorBox, PageHeader } from '../components.jsx';
 import { go } from '../App.jsx';
 
 const EMPTY = {
@@ -24,18 +24,11 @@ export default function Register() {
   const [errors, setErrors] = useState({});
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [matches, setMatches] = useState(null);
-  const [choices, setChoices] = useState({});
-  const [reason, setReason] = useState('');
   const [estAge, setEstAge] = useState('');
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const age = ageOf(f.date_of_birth);
   const minor = age !== null && age < 18;
-
-  const flagged = useMemo(() => (matches ? [...matches.possible_duplicates, ...matches.name_alerts] : []), [matches]);
-  const allDecided = flagged.every((m) => choices[m.patient.id] === 'different');
-  const needReason = matches && matches.possible_duplicates.length > 0;
 
   const applyEstAge = (v) => {
     setEstAge(v);
@@ -43,120 +36,25 @@ export default function Register() {
     if (n >= 0 && n < 130) setF((x) => ({ ...x, date_of_birth: `${new Date().getFullYear() - n}-01-01`, dob_is_estimated: true }));
   };
 
-  // Step 1: check for duplicates / name alerts before saving.
-  const check = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    setBusy(true);
     setErr(null);
     setErrors({});
-    setBusy(true);
     try {
-      const m = await post('/patients/check-duplicates', f);
-      if (m.possible_duplicates.length || m.name_alerts.length || m.family_alerts.length) {
-        setMatches(m);
-        setChoices({});
-        window.scrollTo(0, 0);
-      } else await save(null);
-    } catch (x) {
-      setErr(x);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async (decision) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await post('/patients', { ...f, match_decision: decision });
+      const res = await post('/patients', f);
       go(`/patients/${res.patient_id}/receipt?new=1`);
     } catch (x) {
-      if (x.body && x.body.fields) {
-        setErrors(x.body.fields);
-        setMatches(null);
-      }
-      if (x.code === 'MATCH_DECISION_REQUIRED') setMatches(x.body);
+      if (x.body && x.body.fields) setErrors(x.body.fields);
       setErr(x);
-    } finally {
       setBusy(false);
     }
   };
-
-  const samePerson = (id) => save({ choice: 'same_person', existing_patient_id: id });
-  const saveNew = () => save({ choice: 'new_patient', reviewed_patient_ids: flagged.map((m) => m.patient.id), reason: reason || undefined });
-
-  const newSummary = {
-    name: [f.first_name, f.middle_name, f.last_name].filter(Boolean).join(' '),
-    patient_number: '(new - not saved)',
-    date_of_birth: f.date_of_birth,
-    dob_is_estimated: f.dob_is_estimated,
-    age,
-    sex: f.sex,
-    phone_last4: f.phone ? f.phone.slice(-4) : null,
-    national_id_last4: f.national_id_number ? f.national_id_number.slice(-4) : null,
-    guardian_name: f.guardian_name,
-  };
-
-  if (matches) {
-    return (
-      <div>
-        <h1>Check before saving</h1>
-        <div className="alert">
-          <strong className="tag">Possible matches found.</strong> A name is a label, not an identity. For each record below choose <strong>Same person</strong> or{' '}
-          <strong>Different person</strong>. Records are never merged.
-        </div>
-        <ErrorBox error={err && err.code !== 'MATCH_DECISION_REQUIRED' ? err : null} />
-        {flagged.map((m) => (
-          <div key={m.patient.id} className="card soft">
-            <div>
-              <span className="badge red">{alertLabel(m.type)}</span>
-            </div>
-            <div className="pair" style={{ marginTop: '0.5rem' }}>
-              <PersonCard p={newSummary} title="Being registered now" highlight={m.conflicting_identifiers.concat(m.matching_identifiers)} />
-              <PersonCard p={m.patient} title="Existing record" highlight={m.conflicting_identifiers.concat(m.matching_identifiers)} />
-            </div>
-            <WhyFlagged item={m} />
-            <div className="btn-row">
-              <button className={choices[m.patient.id] === 'same' ? '' : 'secondary'} onClick={() => samePerson(m.patient.id)} disabled={busy}>
-                Same person - open existing record and start a visit
-              </button>
-              <button className={choices[m.patient.id] === 'different' ? '' : 'secondary'} onClick={() => setChoices({ ...choices, [m.patient.id]: 'different' })}>
-                {choices[m.patient.id] === 'different' ? '✓ Different person' : 'Different person'}
-              </button>
-            </div>
-          </div>
-        ))}
-        {matches.family_alerts.length > 0 && (
-          <div className="card">
-            <h3 style={{ marginTop: 0 }}>Family members (for your information)</h3>
-            {matches.family_alerts.map((m) => (
-              <div key={m.patient.id} className="small" style={{ marginBottom: '0.5rem' }}>
-                <span className="badge">{alertLabel(m.type, m.family_kind)}</span> <strong>{m.patient.name}</strong> ({m.patient.patient_number}, DOB {fmtDate(m.patient.date_of_birth, false)}). {m.why_flagged}
-              </div>
-            ))}
-          </div>
-        )}
-        {needReason && (
-          <Field label="Reason this is a different person (required for a possible duplicate)">
-            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder='e.g. "Checked national ID card: different number"' />
-          </Field>
-        )}
-        <div className="btn-row">
-          <button className="big" disabled={busy || !allDecided || (needReason && reason.trim().length < 3)} onClick={saveNew}>
-            Save as a NEW patient
-          </button>
-          <button className="secondary big" onClick={() => setMatches(null)}>
-            Back to the form
-          </button>
-        </div>
-        {!allDecided && <p className="muted small">Choose an answer for every record above first.</p>}
-      </div>
-    );
-  }
 
   return (
     <div>
-      <h1>Register patient</h1>
-      <form onSubmit={check} noValidate>
+      <PageHeader title="Register patient" description="Fields marked * are required." />
+      <form onSubmit={submit} noValidate>
         <fieldset>
           <legend>Name</legend>
           <div className="grid3">
@@ -268,9 +166,11 @@ export default function Register() {
           )}
         </fieldset>
         <ErrorBox error={err} />
-        <button type="submit" className="big" disabled={busy}>
-          {busy ? 'Checking...' : 'Check for matches and save'}
-        </button>
+        <div className="form-actions">
+          <button type="submit" className="big" disabled={busy}>
+            {busy ? 'Saving...' : 'Register patient'}
+          </button>
+        </div>
       </form>
     </div>
   );

@@ -8,56 +8,18 @@ const muhammadForm = {
   phone: '0799111222', allergy_status: 'none_known', consent_to_store: true,
 };
 
-test('the Mohammed/Muhammad seed pair produces a NAME ALERT at registration', async () => {
-  const res = await api('reception1', 'Reception').post('/api/patients/check-duplicates').send(muhammadForm);
-  assert.equal(res.status, 200);
-  const names = res.body.name_alerts.map((a) => a.patient.name);
-  assert.ok(names.includes('Mohammed Ali Hassan'), JSON.stringify(names));
-  const alert = res.body.name_alerts.find((a) => a.patient.name === 'Mohammed Ali Hassan');
-  assert.ok(alert.why_flagged);
-  assert.ok(alert.what_would_settle_it);
-  assert.ok(alert.patient.phone_last4 && alert.patient.phone_last4.length === 4);
-  assert.equal(res.body.possible_duplicates.length, 0);
-});
-
-test('Wanjiku Kamau registration gives a NAME ALERT for child Wanjiru, not a duplicate', async () => {
-  const res = await api('reception1', 'Reception').post('/api/patients/check-duplicates').send({ first_name: 'Wanjiru', last_name: 'Kamau', date_of_birth: '1990-11-21', phone: '0711223304' });
-  // same DOB and phone as adult Wanjiku, but Wanjiru != Wanjiku
-  assert.ok(res.body.name_alerts.some((a) => a.patient.name === 'Wanjiku Kamau'));
-  assert.ok(!res.body.possible_duplicates.some((a) => a.patient.name === 'Wanjiku Kamau'));
-});
-
-test('same name plus same ID produces a POSSIBLE DUPLICATE', async () => {
-  const res = await api('reception1', 'Reception').post('/api/patients/check-duplicates').send({ first_name: 'Muhammad', middle_name: 'Ali', last_name: 'Hasan', national_id_number: '23456781' });
-  assert.ok(res.body.possible_duplicates.some((a) => a.patient.name === 'Mohammed Ali Hassan'));
-});
-
-test('registration forces a choice when matches are flagged', async () => {
-  const r1 = await api('reception1', 'Reception').post('/api/patients').send(muhammadForm);
-  assert.equal(r1.status, 409);
-  assert.equal(r1.body.code, 'MATCH_DECISION_REQUIRED');
-  const flagged = [...r1.body.possible_duplicates, ...r1.body.name_alerts].map((f) => f.patient.id);
-  // Reviewing only some is not enough
-  const r2 = await api('reception1', 'Reception').post('/api/patients').send({ ...muhammadForm, match_decision: { choice: 'new_patient', reviewed_patient_ids: flagged.slice(0, 1) } });
-  if (flagged.length > 1) assert.equal(r2.status, 409);
-  const r3 = await api('reception1', 'Reception').post('/api/patients').send({ ...muhammadForm, match_decision: { choice: 'new_patient', reviewed_patient_ids: flagged } });
-  assert.equal(r3.status, 201, JSON.stringify(r3.body));
-  assert.match(r3.body.patient_number, /^GN-\d{4}-\d{6}$/);
-  assert.ok(r3.body.visit.token.length >= 16);
-});
-
-test('"same person" opens the existing record and creates a new visit, not a new patient', async () => {
+test('registration saves straight away, even when a similar name exists', async () => {
   const before = db.get('SELECT COUNT(*) AS n FROM patients').n;
-  const existing = db.get("SELECT id FROM patients WHERE first_name = 'Mohammed'");
-  const oldToken = db.get("SELECT * FROM scan_tokens WHERE patient_id = ? AND kind = 'visit' AND voided_at IS NULL ORDER BY id DESC LIMIT 1", existing.id);
-  const res = await api('reception1', 'Reception').post('/api/patients').send({ ...muhammadForm, match_decision: { choice: 'same_person', existing_patient_id: existing.id } });
-  assert.equal(res.status, 200);
-  assert.equal(res.body.existing, true);
-  assert.equal(res.body.patient_id, existing.id);
-  assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, before);
-  // the earlier receipt from today stops working: one live code per patient
-  assert.ok(db.get('SELECT voided_at FROM scan_tokens WHERE id = ?', oldToken.id).voided_at);
-  assert.equal(db.get("SELECT COUNT(*) AS n FROM scan_tokens WHERE patient_id = ? AND kind = 'visit' AND voided_at IS NULL AND expires_at > ?", existing.id, new Date().toISOString()).n, 1);
+  const res = await api('reception1', 'Reception').post('/api/patients').send(muhammadForm);
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.match(res.body.patient_number, /^GN-\d{4}-\d{6}$/);
+  assert.ok(res.body.visit.token.length >= 16);
+  assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, before + 1);
+});
+
+test('the duplicate-check endpoint no longer exists', async () => {
+  const res = await api('reception1', 'Reception').post('/api/patients/check-duplicates').send(muhammadForm);
+  assert.equal(res.status, 404);
 });
 
 test('validation: under-18 needs guardian and birth certificate; adult needs phone', async () => {
@@ -80,13 +42,11 @@ test('no consent sets data_delete_after to 30 days (temporary record)', async ()
 test('patient numbers stay unique under concurrent creation', async () => {
   const N = 40;
   const reqs = [];
-  // Random, mutually dissimilar names so the matcher does not flag them.
   const rnd = () => Array.from(require('crypto').randomBytes(9), (b) => 'bcdfghjklmnpqrstvwxz'[b % 20] + 'aeiou'[b % 5]).join('');
   for (let i = 0; i < N; i++) {
     reqs.push(
       api('reception1', 'Reception').post('/api/patients').send({
         first_name: rnd(), last_name: rnd(), sex: 'female', date_of_birth: `19${50 + i}-01-01`, phone: `07${String(10000000 + i)}`, consent_to_store: true,
-        match_decision: { choice: 'new_patient', reviewed_patient_ids: [] },
       })
     );
   }

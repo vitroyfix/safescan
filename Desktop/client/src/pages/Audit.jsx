@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { get, post } from '../api.js';
-import { useLoad, ErrorBox, fmtDate } from '../components.jsx';
+import { useLoad, ErrorBox, fmtDate, PageHeader, Loading } from '../components.jsx';
 
 export default function Audit({ user }) {
   const [filters, setFilters] = useState({ user: '', patient: '', action: '' });
@@ -38,26 +38,45 @@ export default function Audit({ user }) {
 
   return (
     <div>
-      <h1>Audit log</h1>
+      <PageHeader title="Audit log" description="Every login, search, view, scan, change, override, near-miss and link, with user and station. Append-only." />
       {msg && <div className="notice">{msg}</div>}
       <ErrorBox error={error || err} />
-      <div className="card soft">
-        <h3 style={{ marginTop: 0 }}>Jobs</h3>
-        {jobs.data && (
-          <p className="small">
-            Consent job last ran: <strong>{jobs.data.consent ? fmtDate(jobs.data.consent.created_at) : 'never'}</strong> · Patients without consent: {jobs.data.pending_consent_deletions} (due now:{' '}
-            {jobs.data.due_now}) · Last backup: <strong>{jobs.data.backup ? fmtDate(jobs.data.backup.created_at) : 'never'}</strong> · Backup folder: <span className="mono">{jobs.data.backup_dir}</span>
-          </p>
-        )}
-        <div className="btn-row">
-          <button onClick={runConsent}>Run consent-deletion job now</button>
-          <button className="secondary" onClick={backup}>
-            Back up database now
-          </button>
+      {!data && !error && <Loading />}
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title">Maintenance</h2>
+          <div className="btn-row" style={{ margin: 0 }}>
+            <button onClick={runConsent}>Run consent-deletion job now</button>
+            <button className="secondary" onClick={backup}>
+              Back up database now
+            </button>
+          </div>
         </div>
-      </div>
+        {jobs.data && (
+          <dl className="stat-list">
+            <div>
+              <dt>Consent job last ran</dt>
+              <dd>{jobs.data.consent ? fmtDate(jobs.data.consent.created_at) : 'Never'}</dd>
+            </div>
+            <div>
+              <dt>Patients without consent</dt>
+              <dd>
+                {jobs.data.pending_consent_deletions} <span className="muted">({jobs.data.due_now} due now)</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Last backup</dt>
+              <dd>{jobs.data.backup ? fmtDate(jobs.data.backup.created_at) : 'Never'}</dd>
+            </div>
+            <div>
+              <dt>Backup folder</dt>
+              <dd className="mono small">{jobs.data.backup_dir}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
       <form
-        className="grid3"
+        className="filter-bar"
         onSubmit={(e) => {
           e.preventDefault();
           setApplied(filters);
@@ -67,7 +86,12 @@ export default function Audit({ user }) {
           <label htmlFor="f-user">User</label>
           <select id="f-user" value={filters.user} onChange={set('user')}>
             <option value="">All users</option>
-            {data && data.users.map((u) => <option key={u.username} value={u.username}>{u.username} ({u.full_name})</option>)}
+            {data &&
+              data.users.map((u) => (
+                <option key={u.username} value={u.username}>
+                  {u.username} ({u.full_name})
+                </option>
+              ))}
           </select>
         </div>
         <div className="field">
@@ -81,13 +105,14 @@ export default function Audit({ user }) {
             {data && data.actions.map((a) => <option key={a}>{a}</option>)}
           </select>
         </div>
-        <div>
-          <button type="submit">Apply filters</button>
-        </div>
+        <button type="submit">Apply filters</button>
       </form>
       {data && (
         <>
-          <p className="muted small">Showing the latest {data.entries.length} entries. The audit log is append-only.</p>
+          <div className="results-meta">
+            Showing the latest <strong>{data.entries.length}</strong> entries
+          </div>
+          <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -116,6 +141,7 @@ export default function Audit({ user }) {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </div>

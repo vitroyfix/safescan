@@ -8,7 +8,7 @@ Every patient gets a code: a QR receipt for outpatients, or an NFC tag for inpat
 
 - **A name is a label, not an identity.** Everything is keyed on a system-issued patient number (e.g. `GN-2026-000123`) and a random scan token.
 - **Flag, never merge.** The matcher only raises alerts. Links between records are separate rows, need a second person to confirm, and can be reversed.
-- **No single proof is required.** Read-back can be answered by the patient or a guardian, or done by band only with a reason. Unidentified patients get a temporary identity.
+- **No single proof is required.** Read-back can be answered by the patient or a guardian, or done by band only with a reason. Existing temporary-identity records (e.g. the seeded *Unknown Male 1*) can only be confirmed by band.
 - **Treatment is never blocked.** Every hard stop has an override that needs a reason and is logged.
 - **No biometrics and no photos.** The QR code and NFC tag hold only a random token.
 
@@ -48,6 +48,8 @@ If the database is empty on first start, the demo data is loaded automatically.
 
 ## 2. Demo logins
 
+These accounts are created by `npm run seed`. They are listed **only here**: the login screen does not show them.
+
 Password for all: **`demo1234`**. Choose the station at login: it is per session or device, not fixed per user.
 
 | Username | Role | Name (synthetic) |
@@ -61,15 +63,17 @@ Password for all: **`demo1234`**. Choose the station at login: it is per session
 
 Demo mode is on by default, so seeded users are not forced to change their password. Set `SAFESCAN_DEMO=0` to require a password change at first login. In that mode, every API call except the change-password call is refused until the password is changed.
 
+**Running in production:** set `SAFESCAN_DEMO=0` before starting the app (for example `$env:SAFESCAN_DEMO="0"; npm start` in PowerShell). Every seeded account then has to choose a new password at first login, so `demo1234` stops working after that first login. Do not load the synthetic seed data on a machine that will hold real patient data.
+
 ## 3. Demo walk-through (definition of done)
 
-1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. A **NAME ALERT** appears side by side with *Mohammed Ali Hassan* (and the seeded *Muhammad Aly Hasan*). Each card says why it was flagged and what would settle it. You must choose Same or Different for each one before saving.
-2. Save, then print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
+1. Log in as **reception1** (station Reception). Click **Register patient** and enter *Muhammad Aly Hasan*, male, DOB 1999-01-20, phone 0799111222. Press **Register patient**: the patient is saved straight away. The similar names (*Mohammed Ali Hassan* and the seeded *Muhammad Aly Hasan*) are flagged afterwards on the patient's profile and in **Name alerts**.
+2. Print the receipt. It shows the QR code (which contains **only** the token), the short fallback code, and "Scan this code at each station / Keep this receipt safe". Use your normal printer or "Microsoft Print to PDF".
 3. Log in as **nurse1**. Open the patient and press **Add vitals**. The save is **blocked** ("Scan required"), with the option of an override reason that is logged.
-4. Open **Scan simulator**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
+4. Open **Scan / Verify**, paste the token from the receipt page and press Scan. You see the patient details and last seen by, then the read-back. Tick name and DOB and press **Confirm**. Now adding vitals works (for 10 minutes, for this user and this patient).
 5. Log in as **lab1**. Scan and confirm, add a lab test, then use **Update** to move it to *processing* or *resulted*. Every update is a new row; the original is never changed.
 6. Scan again as another user. **Last seen by** has changed. Press **Not the right patient**: a near-miss is logged and appears on the dashboard and the near-miss page.
-7. **Quick unidentified registration** creates *Unknown Male 2* with a code straight away. Use **Propose link** to link it to a real record (nurse1). A different person (doctor1) must confirm in **Reconciliation**. Nothing is deleted. Entries made while unidentified wait for review before they join the real patient's history.
+7. Open **Reconciliation**: the seeded *Unknown Male 1* has a link to a real record proposed by nurse1. nurse1 cannot confirm it; a different person (doctor1) must. Nothing is deleted. Entries made while unidentified wait for review before they join the real patient's history.
 8. **Admit** a patient. The receipt page shows the NFC payload with a Copy button. Then mark the tag as issued, **Transfer**, **Reissue token** (the old code returns "cancelled") and **Discharge** (the admission code stops working).
 9. Log in as **admin** and open the **Audit log**: every login, search, view, scan, change, override, near-miss and link is there, with user and station. The **Run consent-deletion job now** button is here too.
 
@@ -79,7 +83,7 @@ The seed data also includes: Wanjiru Kamau (child) and Wanjiku Kamau (adult), wh
 
 ## 4. How the mobile app connects
 
-1. The phone and the PC must be on the **same Wi-Fi**. The footer of the desktop app shows the address, e.g. `Mobile app server: http://192.168.1.20:4000`. `GET /api/health` also lists every address.
+1. The phone and the PC must be on the **same Wi-Fi**. The server prints the address when it starts (e.g. `Mobile app server: http://192.168.1.20:4000`), and `GET /api/health` lists every address.
 2. Open Windows Firewall for port 4000 (section 5).
 3. Flow for the mobile app:
 
@@ -148,9 +152,7 @@ All JSON. Every endpoint except `POST /api/auth/login` and `GET /api/health` nee
 | `GET /api/me` | all | Current user and station |
 | `GET /api/health` | public | Status, LAN addresses, stations, wards |
 | `GET /api/dashboard` | all | Counts for the dashboard |
-| `POST /api/patients` | reception, admin | Register. Returns **409 MATCH_DECISION_REQUIRED** with matches until `match_decision` is given: `{choice: "same_person", existing_patient_id}` (opens the existing record plus a new visit) or `{choice: "new_patient", reviewed_patient_ids: [...], reason}` |
-| `POST /api/patients/unidentified` | reception, nurse, doctor, admin | Quick unidentified registration: `{sex, estimated_age_range, found_location, brought_by, arrival_time, descriptive_notes, identity_source}` |
-| `POST /api/patients/check-duplicates` | reception, nurse, doctor, admin | `{possible_duplicates, name_alerts, family_alerts}`, each with `why_flagged` and `what_would_settle_it` |
+| `POST /api/patients` | reception, admin | Register a patient. Saves immediately and returns `{patient_id, patient_number, visit}`. Similar names are flagged afterwards in the name-alert queue. |
 | `GET /api/patients?q=` | all | Search: exact patient number, phone, ID or receipt code first, then fuzzy name. `name_alert` banner flag. Never auto-selects |
 | `GET /api/patients/:id` | all | Profile, timeline, labs, last seen by, links, alerts (role-filtered) |
 | `PUT /api/patients/:id` | reception, admin (all fields); nurse, doctor (allergies only) | Update. Old values go into the audit log |
@@ -214,7 +216,6 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 - **Records are append-only** (enforced by database triggers). The audit log is append-only too. Every login, search, view, scan (including failed and expired ones), change (with old values), override, near-miss, link and print is audited with user and station.
 - **Auth:** bcrypt hashes, a JWT with 12 h expiry, and a random JWT secret generated on first run and stored in `data/jwt-secret.txt`. Login is rate-limited.
 - **Backups:** a nightly `VACUUM INTO` copy goes to `data/backups/`, keeping the last 14, plus the admin "Back up now" button. Backups are **not encrypted** and stay on the same PC. See the open decisions below.
-- **Downtime:** a printable sheet with paper wristbands and a quick-registration form. It is linked from the login page and the footer, and needs no login.
 - **Network: plain HTTP.** Traffic between the phone and the PC on the local Wi-Fi is **not encrypted**, so anyone on the same network could read it. A real deployment needs one of:
   - **HTTPS** with a certificate the phones trust. Use a hospital internal CA, or a reverse proxy such as Caddy or nginx in front of port 4000 with a certificate for the PC's DNS name. Then close port 4000 to the network and open 443 only.
   - A **VPN or isolated clinical Wi-Fi** (WPA2/3-Enterprise, client isolation off only for this server, no guest access), ideally combined with HTTPS.
@@ -255,12 +256,12 @@ When installed with the `.exe`, data lives in `%APPDATA%\SafeScan\data`. Electro
 `npm test` runs 50 tests:
 
 - **Matcher:** Mohammed/Muhammad/Mohamed are the same name; clearly different names are not; Wanjiru/Wanjiku are close-but-distinct; a differing ID overrides a perfect name match; an estimated DOB is not a mismatch; twins and siblings; aliases.
-- **Duplicate check:** the seed pair gives a NAME ALERT; same name plus same ID gives a POSSIBLE DUPLICATE; registration forces a choice; "same person" creates no new patient.
+- **Registration:** saves straight away even when a similar name exists; the old duplicate-check endpoint is gone.
 - **Tokens:** they contain no patient data; unknown, expired and voided tokens are rejected and logged.
 - **Scan:** a scan writes to `audit_log` with user and station.
 - **Scan gate:** blocked without a session; allowed with an override and flagged; sessions are per user and patient; "sample_taken" needs a scan within 5 minutes.
 - **Records:** append-only (an amendment never changes the original; the DB rejects UPDATE and DELETE); STALE lab flag.
-- **Links:** same-user link confirmation is rejected; full unidentified → reconcile → review → reverse flow.
+- **Links:** same-user link confirmation is rejected; full temporary record → reconcile → review → reverse flow.
 - **Concurrency:** 40 concurrent registrations give unique patient numbers.
 - **Inpatients:** admit, NFC, transfer, reissue, discharge.
 - **Roles:** reception sees no clinical data, and every role sees allergies; only admin sees the audit log; JWT required.

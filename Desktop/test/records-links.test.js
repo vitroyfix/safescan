@@ -65,16 +65,15 @@ test('link confirmation by the same user who proposed it is rejected', async () 
   assert.equal(db.get('SELECT status FROM patient_links WHERE id = ?', link.id).status, 'proposed');
 });
 
-test('unidentified registration, reconciliation by a second person, nothing deleted, entries reviewed', async () => {
+test('temporary-identity record: reconciliation by a second person, nothing deleted, entries reviewed', async () => {
+  // Temporary records can no longer be created from the app; make one directly (as the seed data does).
+  const svc = require('../server/services/patients');
+  const nurse = seeded.users.nurse1;
+  const tempId = svc.insertPatient(db, nurse, { sex: 'female', estimated_age_range: '20-30', allergy_status: 'not_recorded', identity_notes: 'Red dress, tattoo of a star on right wrist', consent_to_store: 1 }, {
+    is_temporary_identity: true, temporary_label: 'Unknown Female 9', found_location: 'Bus stage, Kenyatta Avenue', brought_by: 'Police officer (No. 12345)', identity_source: 'Observed by nurse on arrival',
+  });
+  const reg = { body: { visit: svc.createVisit(db, nurse, tempId) } };
   const before = db.get('SELECT COUNT(*) AS n FROM patients').n;
-  const reg = await api('nurse1', 'Casualty').post('/api/patients/unidentified').send({ sex: 'female', estimated_age_range: '20-30', found_location: 'Bus stage, Kenyatta Avenue', brought_by: 'Police officer (No. 12345)', descriptive_notes: 'Red dress, tattoo of a star on right wrist' });
-  assert.equal(reg.status, 201, JSON.stringify(reg.body));
-  assert.match(reg.body.temporary_label, /^Unknown Female \d+$/);
-  assert.ok(reg.body.visit.token.length >= 16);
-  const tempId = reg.body.patient_id;
-  // source of each identifying detail is recorded
-  const src = db.all('SELECT * FROM identity_sources WHERE patient_id = ?', tempId);
-  assert.ok(src.some((s) => s.field === 'found_location'));
   // band-only scan + record while unidentified -> review_required
   const scan = await api('nurse1', 'Casualty').post(`/api/scan/${reg.body.visit.token}/confirm`).send({ mode: 'band_only', reason: 'Unconscious' });
   assert.equal(scan.status, 201);
@@ -89,7 +88,7 @@ test('unidentified registration, reconciliation by a second person, nothing dele
   assert.equal(conf.status, 200);
   assert.equal(conf.body.records_pending_review, 1);
   // nothing deleted or overwritten
-  assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, before + 1);
+  assert.equal(db.get('SELECT COUNT(*) AS n FROM patients').n, before);
   const temp = db.get('SELECT * FROM patients WHERE id = ?', tempId);
   assert.equal(temp.is_temporary_identity, 1);
   assert.match(temp.temporary_label, /Unknown Female/);
