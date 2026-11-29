@@ -5,7 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.Settings
+import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -15,23 +15,47 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FlashlightOff
+import androidx.compose.material.icons.outlined.FlashlightOn
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Nfc
+import androidx.compose.material.icons.outlined.NoPhotography
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,116 +85,51 @@ import com.google.mlkit.vision.common.InputImage
 import ke.safescan.mobile.nfc.NfcStatus
 import java.util.concurrent.Executors
 
+/** Four rounded corner brackets marking where to hold the QR code. */
 @Composable
-fun ScanScreen(vm: AppViewModel) = AppFrame(vm, "Scan patient", scroll = false, actions = {
-    TextButton(onClick = { vm.navigate(Screen.Settings) }) { Text("Settings") }
-}) {
-    val context = LocalContext.current
-    val view = LocalView.current
-    // Keep the screen on while scanning.
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
-    }
-
-    var hasCamera by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    val asked = vm.cameraPermissionAsked
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it; vm.cameraPermissionAsked = true }
-    // Ask once per app run; after that the buttons below let the user ask again.
-    LaunchedEffect(Unit) { if (!hasCamera && !vm.cameraPermissionAsked) launcher.launch(Manifest.permission.CAMERA) }
-
-    var torch by remember { mutableStateOf(false) }
-    var torchAvailable by remember { mutableStateOf(false) }
-    var typing by remember { mutableStateOf(false) }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(
-            "Scan a QR code or hold the phone against an NFC tag.",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Spacer(Modifier.padding(4.dp))
-
-        if (hasCamera) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                QrCamera(torch, onTorchAvailable = { torchAvailable = it }, onCode = { vm.onCodeRead(it) })
-                if (vm.scanBusy) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Looking up…", Modifier.padding(8.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-            }
-            if (torchAvailable) {
-                SecondButton(if (torch) "Torch off" else "Torch on (poor light)", { torch = !torch })
-            }
-        } else {
-            WarningBox(
-                "The camera is not allowed, so QR codes cannot be scanned. SafeScan uses the camera only to read the code on the receipt; it never takes photos. NFC tags and typed codes still work.",
-                bold = false,
-            )
-            val activity = context as? Activity
-            val permanentlyDenied = asked && activity != null &&
-                !activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
-            if (permanentlyDenied) {
-                SecondButton("Open app settings to allow the camera", {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                })
-            } else {
-                SecondButton("Allow camera", { launcher.launch(Manifest.permission.CAMERA) })
-            }
-        }
-        Spacer(Modifier.padding(4.dp))
-
-        when (vm.nfcStatus) {
-            NfcStatus.NOT_AVAILABLE -> Text("This phone has no NFC. Use the camera or type the code.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-            NfcStatus.OFF -> {
-                WarningBox("NFC is off, so patient bands cannot be read.", bold = false)
-                SecondButton("Turn on NFC", { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) })
-            }
-            NfcStatus.ON -> Text("NFC is on: hold the back of the phone against the tag.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-            NfcStatus.UNKNOWN -> {}
-        }
-
-        vm.scanError?.let {
-            Spacer(Modifier.padding(4.dp))
-            NoticeText(it)
-            if (vm.retryToken != null) SecondButton("Retry", { vm.retryScan() })
-            Row { TextButton(onClick = vm::clearScanError) { Text("Dismiss") } }
-        }
-        if (vm.scanBusy) Loading("Looking up patient…")
-
-        Spacer(Modifier.padding(4.dp))
-        if (!typing) {
-            SecondButton("Type code", { typing = true })
-        } else {
-            TypeCode(vm.scanBusy) { vm.onCodeRead(it, typed = true) }
-        }
+internal fun ScanFrame(modifier: Modifier) {
+    Canvas(modifier) {
+        val len = size.minDimension * 0.18f
+        val w = 5.dp.toPx()
+        val c = Color.White
+        val cap = StrokeCap.Round
+        val (l, t, r, b) = listOf(0f, 0f, size.width, size.height)
+        drawLine(c, Offset(l, t), Offset(l + len, t), w, cap); drawLine(c, Offset(l, t), Offset(l, t + len), w, cap)
+        drawLine(c, Offset(r, t), Offset(r - len, t), w, cap); drawLine(c, Offset(r, t), Offset(r, t + len), w, cap)
+        drawLine(c, Offset(l, b), Offset(l + len, b), w, cap); drawLine(c, Offset(l, b), Offset(l, b - len), w, cap)
+        drawLine(c, Offset(r, b), Offset(r - len, b), w, cap); drawLine(c, Offset(r, b), Offset(r, b - len), w, cap)
     }
 }
 
 @Composable
-private fun TypeCode(busy: Boolean, onSubmit: (String) -> Unit) {
+internal fun TypeCode(busy: Boolean, onSubmit: (String) -> Unit) {
     var code by remember { mutableStateOf("") }
-    Text("Type the code printed under the QR code (for example K7QM-3XHP), or the full token.", style = MaterialTheme.typography.bodyMedium)
-    OutlinedTextField(
-        value = code,
-        onValueChange = { code = it },
-        label = { Text("Code") },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Start),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { if (code.isNotBlank()) onSubmit(code) }),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.width(8.dp))
-    BigButton("Look up", { onSubmit(code) }, enabled = code.isNotBlank(), busy = busy)
+    SurfaceCard {
+        Text("Type the code", style = MaterialTheme.typography.titleMedium)
+        Hint("The short code printed under the QR code (for example K7QM-3XHP), or the full token.")
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it },
+            placeholder = { Text("XXXX-XXXX", color = Muted) },
+            singleLine = true,
+            shape = MaterialTheme.shapes.small,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White, unfocusedContainerColor = FieldBg,
+                focusedBorderColor = Accent, unfocusedBorderColor = Hairline, cursorColor = Accent,
+            ),
+            textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, letterSpacing = 2.sp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (code.isNotBlank()) onSubmit(code) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        BigButton("Look up", { onSubmit(code) }, enabled = code.isNotBlank(), busy = busy, icon = Icons.Outlined.Search)
+    }
 }
 
 /** Live camera preview that scans QR codes continuously (ML Kit bundled model, offline). */
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-private fun QrCamera(torch: Boolean, onTorchAvailable: (Boolean) -> Unit, onCode: (String) -> Unit) {
+internal fun QrCamera(torch: Boolean, onTorchAvailable: (Boolean) -> Unit, onCode: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentOnCode by rememberUpdatedState(onCode)

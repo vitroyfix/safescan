@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 /** Everything the app asks of the backend. Implemented by [RemoteRepo] (real server) and DemoRepo. */
 interface Repo {
     suspend fun health(): Health
+    suspend fun dashboard(): Dashboard
     suspend fun login(username: String, password: String, station: String): LoginResponse
     suspend fun scan(token: String): ScanResponse
     suspend fun confirm(token: String, req: ConfirmRequest): ConfirmResponse

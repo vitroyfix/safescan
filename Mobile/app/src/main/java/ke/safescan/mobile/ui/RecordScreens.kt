@@ -1,6 +1,21 @@
 package ke.safescan.mobile.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -11,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ke.safescan.mobile.domain.Roles
@@ -26,16 +40,33 @@ import java.time.format.DateTimeFormatter
 @Composable
 private fun ForPatient(vm: AppViewModel) {
     val p = vm.patient?.summary ?: return
-    Text("For: ${p.name ?: "patient"}  (${p.patient_number ?: "-"})", style = MaterialTheme.typography.titleMedium)
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(CardBg).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Avatar(p.name, 46.dp)
+        Column(Modifier.weight(1f)) {
+            Text(p.name ?: "Patient", style = MaterialTheme.typography.titleMedium)
+            Hint(p.patient_number ?: "-")
+        }
+        Pill("For this patient")
+    }
     if (p.allergy_status == "known") WarningBox("ALLERGIES: ${p.allergies}")
 }
 
 @Composable
 private fun FormFooter(vm: AppViewModel, saveLabel: String, enabled: Boolean, onSave: () -> Unit) {
     vm.formError?.let { WarningBox(it, bold = false) }
-    BigButton(saveLabel, onSave, enabled = enabled, busy = vm.formBusy)
+    BigButton(saveLabel, onSave, enabled = enabled, busy = vm.formBusy, icon = Icons.Rounded.Check)
     SecondButton("Cancel", vm::back)
 }
+
+@Composable
+private fun FormCard(content: @Composable ColumnScope.() -> Unit) = SurfaceCard(padding = 18.dp, content = content)
+
+@Composable
+private fun Label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
 
 @Composable
 fun AddVitalsScreen(vm: AppViewModel) = AppFrame(vm, "Add vitals") {
@@ -46,13 +77,15 @@ fun AddVitalsScreen(vm: AppViewModel) = AppFrame(vm, "Add vitals") {
     var pulse by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf("") }
 
-    TextInput("Temperature (°C)", temp, { temp = it }, keyboard = KeyboardType.Decimal)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextInput("BP systolic", sys, { sys = it }, Modifier.weight(1f), keyboard = KeyboardType.Number)
-        TextInput("BP diastolic", dia, { dia = it }, Modifier.weight(1f), keyboard = KeyboardType.Number)
+    FormCard {
+        TextInput("Temperature (°C)", temp, { temp = it }, keyboard = KeyboardType.Decimal, leadingIcon = Icons.Rounded.Thermostat)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextInput("BP systolic", sys, { sys = it }, Modifier.weight(1f), keyboard = KeyboardType.Number)
+            TextInput("BP diastolic", dia, { dia = it }, Modifier.weight(1f), keyboard = KeyboardType.Number)
+        }
+        TextInput("Pulse (beats/min)", pulse, { pulse = it }, keyboard = KeyboardType.Number, leadingIcon = Icons.Rounded.Favorite)
+        TextInput("Weight (kg)", weight, { weight = it }, keyboard = KeyboardType.Decimal, leadingIcon = Icons.Rounded.MonitorWeight)
     }
-    TextInput("Pulse (beats/min)", pulse, { pulse = it }, keyboard = KeyboardType.Number)
-    TextInput("Weight (kg)", weight, { weight = it }, keyboard = KeyboardType.Decimal)
 
     val raw = listOf(temp, sys, dia, pulse, weight)
     val v = VitalsCheck.Vitals(VitalsCheck.parse(temp), VitalsCheck.parse(sys), VitalsCheck.parse(dia), VitalsCheck.parse(pulse), VitalsCheck.parse(weight))
@@ -84,11 +117,14 @@ fun AddLabScreen(vm: AppViewModel) = AppFrame(vm, "Add lab test") {
     var result by remember { mutableStateOf("") }
     var flagged by remember { mutableStateOf(false) }
 
-    TextInput("Test name (e.g. Full blood count)", name, { name = it })
-    Dropdown("Status", statuses, status, { status = it }, display = Roles::statusLabel)
-    if (status == "sample_taken") Text("Sample taken needs a read-back in the last 5 minutes.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-    TextInput(if (status == "resulted") "Result (required)" else "Result (optional)", result, { result = it }, singleLine = false, minLines = 2)
-    CheckRow("Flag this test (abnormal / urgent)", flagged, { flagged = it })
+    FormCard {
+        TextInput("Test name (e.g. Full blood count)", name, { name = it }, leadingIcon = Icons.Rounded.Science)
+        Label("Status")
+        ChoiceChips(statuses, status, { status = it }, display = Roles::statusLabel)
+        if (status == "sample_taken") Hint("Sample taken needs a read-back in the last 5 minutes.")
+        TextInput(if (status == "resulted") "Result (required)" else "Result (optional)", result, { result = it }, singleLine = false, minLines = 2)
+        CheckRow("Flag this test (abnormal / urgent)", flagged, { flagged = it })
+    }
     val ok = name.isNotBlank() && (status != "resulted" || result.isNotBlank())
     FormFooter(vm, "Save lab test", ok) {
         vm.addRecord("lab_test", buildJsonObject {
@@ -109,19 +145,24 @@ fun UpdateLabScreen(vm: AppViewModel, lab: LabTest) = AppFrame(vm, "Update lab t
     var result by remember { mutableStateOf(lab.result ?: "") }
     var flagged by remember { mutableStateOf(lab.flagged) }
 
-    Text(lab.test_name ?: "Lab test", style = MaterialTheme.typography.titleLarge)
-    Text("Current status: ${Roles.statusLabel(lab.status)}", style = MaterialTheme.typography.bodyLarge)
     if (lab.stale) WarningBox("STALE: no progress for over 24 hours.")
-    Dropdown("New status", statuses.ifEmpty { listOf(status) }, status, { status = it }, display = Roles::statusLabel)
-    if (!Roles.canEnterResult(role)) Text("Only lab staff or doctors can enter results.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-    if (status == "sample_taken") Text("Sample taken needs a read-back in the last 5 minutes.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-    if (Roles.canEnterResult(role)) TextInput(if (status == "resulted") "Result (required)" else "Result", result, { result = it }, singleLine = false, minLines = 2)
-    CheckRow("Flag this test (abnormal / urgent)", flagged, { flagged = it })
+    FormCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(lab.test_name ?: "Lab test", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Pill(Roles.statusLabel(lab.status))
+        }
+        Label("New status")
+        ChoiceChips(statuses.ifEmpty { listOf(status) }, status, { status = it }, display = Roles::statusLabel)
+        if (!Roles.canEnterResult(role)) Hint("Only lab staff or doctors can enter results.")
+        if (status == "sample_taken") Hint("Sample taken needs a read-back in the last 5 minutes.")
+        if (Roles.canEnterResult(role)) TextInput(if (status == "resulted") "Result (required)" else "Result", result, { result = it }, singleLine = false, minLines = 2)
+        CheckRow("Flag this test (abnormal / urgent)", flagged, { flagged = it })
+    }
 
     // The server stores every update as a new row; it needs a real status change.
     val changed = status != lab.status
     val ok = changed && (status != "resulted" || result.isNotBlank())
-    if (!changed) Text("Choose a new status to save an update.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+    if (!changed) Hint("Choose a new status to save an update.")
     FormFooter(vm, "Save update", ok) {
         vm.amendLab(lab, buildJsonObject {
             put("status", status)
@@ -135,8 +176,10 @@ fun UpdateLabScreen(vm: AppViewModel, lab: LabTest) = AppFrame(vm, "Update lab t
 fun AddNoteScreen(vm: AppViewModel) = AppFrame(vm, "Add note") {
     ForPatient(vm)
     var text by remember { mutableStateOf("") }
-    TextInput("Note", text, { if (it.length <= 1000) text = it }, singleLine = false, minLines = 4)
-    Text("${text.length}/1000", style = MaterialTheme.typography.bodySmall, color = Muted)
+    FormCard {
+        TextInput("Note", text, { if (it.length <= 1000) text = it }, singleLine = false, minLines = 5)
+        Text("${text.length}/1000", Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.End)
+    }
     FormFooter(vm, "Save note", text.isNotBlank()) {
         vm.addRecord("note", buildJsonObject { put("text", text.trim()) })
     }
@@ -153,17 +196,17 @@ fun AddMedicationScreen(vm: AppViewModel) = AppFrame(vm, "Add medication") {
     var time by remember { mutableStateOf(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))) }
     var note by remember { mutableStateOf("") }
 
-    TextInput("Medication name", drug, { drug = it })
-    TextInput("Dose (e.g. 500 mg)", dose, { dose = it })
-    Dropdown("Route", listOf("Oral", "IV", "IM", "Subcutaneous", "Topical", "Inhaled", "Rectal", "Other"), route, { route = it })
-    TextInput("Time given (HH:mm)", time, { time = it }, keyboard = KeyboardType.Number)
-    TextInput("Note (optional)", note, { note = it })
     val timeOk = Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(time.trim())
-    if (!timeOk) Text("Enter the time as HH:mm, e.g. 14:30.", color = Danger, style = MaterialTheme.typography.bodyLarge)
-    Text(
-        "The server has no separate \"time given\" field, so the time is saved in the note.",
-        style = MaterialTheme.typography.bodySmall, color = Muted, fontWeight = FontWeight.Normal,
-    )
+    FormCard {
+        TextInput("Medication name", drug, { drug = it }, leadingIcon = Icons.Rounded.Medication)
+        TextInput("Dose (e.g. 500 mg)", dose, { dose = it })
+        Label("Route")
+        ChoiceChips(listOf("Oral", "IV", "IM", "Subcutaneous", "Topical", "Inhaled", "Rectal", "Other"), route, { route = it })
+        TextInput("Time given (HH:mm)", time, { time = it }, keyboard = KeyboardType.Number, leadingIcon = Icons.Rounded.Schedule)
+        if (!timeOk) Text("Enter the time as HH:mm, e.g. 14:30.", color = Danger, style = MaterialTheme.typography.bodyLarge)
+        TextInput("Note (optional)", note, { note = it })
+        Hint("The server has no separate \"time given\" field, so the time is saved in the note.")
+    }
     FormFooter(vm, "Save medication", drug.isNotBlank() && timeOk) {
         vm.addRecord("medication", buildJsonObject {
             put("drug", drug.trim())
